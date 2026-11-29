@@ -76,9 +76,9 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 }
 
                 if (homogeneous) {
-                    ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
+                    ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM.get());
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                    result.set(ModDataComponents.WOOD_TYPE, woodId);
+                    result.set(ModDataComponents.getWoodType(), woodId);
                     return result;
                 } else {
                     return new ItemStack(Items.CRAFTING_TABLE);
@@ -99,9 +99,9 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 }
 
                 if (homogeneous) {
-                    ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
+                    ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM.get());
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                    result.set(ModDataComponents.WOOD_TYPE, woodId);
+                    result.set(ModDataComponents.getWoodType(), woodId);
                     return result;
                 } else {
                     return new ItemStack(Items.BOOKSHELF);
@@ -321,8 +321,8 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 if (DynamicWoodMod.isOak(woodId)) {
                     return new ItemStack(Items.LADDER, 8);
                 }
-                ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 8);
-                result.set(ModDataComponents.WOOD_TYPE, woodId);
+                ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM.get(), 8);
+                result.set(ModDataComponents.getWoodType(), woodId);
                 return result;
             } else {
                 return new ItemStack(Items.LADDER, 8);
@@ -337,8 +337,8 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.LADDER, 4);
             }
-            ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 4);
-            result.set(ModDataComponents.WOOD_TYPE, woodId);
+            ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM.get(), 4);
+            result.set(ModDataComponents.getWoodType(), woodId);
             return result;
         }
 
@@ -406,8 +406,8 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.CHEST);
             }
-            ItemStack result = new ItemStack(DynamicWoodMod.CHEST_ITEM);
-            result.set(ModDataComponents.WOOD_TYPE, woodId);
+            ItemStack result = new ItemStack(DynamicWoodMod.CHEST_ITEM.get());
+            result.set(ModDataComponents.getWoodType(), woodId);
             return result;
         }
         return new ItemStack(Items.CHEST);
@@ -466,8 +466,8 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.BEEHIVE);
             }
-            ItemStack result = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
-            result.set(ModDataComponents.WOOD_TYPE, woodId);
+            ItemStack result = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM.get());
+            result.set(ModDataComponents.getWoodType(), woodId);
             return result;
         }
         return new ItemStack(Items.BEEHIVE);

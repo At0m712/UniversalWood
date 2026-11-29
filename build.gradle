@@ -1,45 +1,54 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'java-library'
 	id 'maven-publish'
+	id 'net.neoforged.moddev' version '2.0.148'
 	id "me.modmuss50.mod-publish-plugin" version "2.0.0"
 }
 
-repositories {
-}
+version = project.version
+group = project.group
 
-fabricApi {
-	configureDataGeneration {
-		client = true
-		modId = "dynamicwood"
-	}
-}
-
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-}
-
-processResources {
-	def version = project.version
-	inputs.property "version", version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+base {
+	archivesName = 'variants'
 }
 
 java {
+	toolchain.languageVersion = JavaLanguageVersion.of(21)
 	withSourcesJar()
+}
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+neoForge {
+	version = project.neo_version
+
+	runs {
+		client {
+			client()
+		}
+		server {
+			server()
+		}
+	}
+
+	mods {
+		dynamicwood {
+			sourceSet(sourceSets.main)
+		}
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+processResources {
+	def replaceProperties = [
+			version: project.version
+	]
+	inputs.properties replaceProperties
+
+	filesMatching(['META-INF/neoforge.mods.toml']) {
+		expand replaceProperties
+	}
 }
 
 jar {
@@ -57,39 +66,32 @@ publishing {
 			from components.java
 		}
 	}
+}
 
-	repositories {
+publishMods {
+	file = jar.archiveFile
+	changelog = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText.get()
+	type = STABLE
+	version = project.version
+	modLoaders.add("neoforge")
+
+	curseforge {
+		displayName = file.map { it.asFile.name }
+		projectId = project.curseforge_id
+		accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
+		changelogType = "markdown"
+
+		minecraftVersions.add("1.21.1")
+
+		client = true
+		server = false
 	}
 
-	publishMods {
-		file = remapJar.archiveFile
-		changelog = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText.get()
-		type = STABLE
-		version = project.version
-		modLoaders.add("fabric")
-		modLoaders.add("quilt")
+	modrinth {
+		displayName = "${project.name} ${project.version}"
+		projectId = project.modrinth_id
+		accessToken = providers.environmentVariable("MODRINTH_TOKEN")
 
-		curseforge {
-			displayName = file.map { it.asFile.name }
-			projectId = project.curseforge_id
-			accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
-			changelogType = "markdown"
-
-			minecraftVersions.add("1.21.1")
-
-			client = true
-			server = false
-			requires("fabric-api")
-		}
-
-		modrinth {
-			displayName = "${project.name} ${project.version}"
-			projectId = project.modrinth_id
-			accessToken = providers.environmentVariable("MODRINTH_TOKEN")
-
-			minecraftVersions.add("1.21.1")
-
-			requires("fabric-api")
-		}
+		minecraftVersions.add("1.21.1")
 	}
 }

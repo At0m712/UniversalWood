@@ -78,7 +78,7 @@ public class DynamicChestRenderer implements BlockEntityRenderer<DynamicChestBlo
             itemSingleLock = single.getChild("lock");
         }
 
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.getWoodType());
         if (woodId == null) {
             woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
         }
@@ -96,7 +96,7 @@ public class DynamicChestRenderer implements BlockEntityRenderer<DynamicChestBlo
         boolean hasLevel = level != null;
         BlockState state = hasLevel
                 ? blockEntity.getBlockState()
-                : DynamicWoodMod.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH);
+                : DynamicWoodMod.CHEST.get().defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH);
 
         ChestType chestType = state.hasProperty(ChestBlock.TYPE) ? state.getValue(ChestBlock.TYPE) : ChestType.SINGLE;
         Direction facing = state.hasProperty(ChestBlock.FACING) ? state.getValue(ChestBlock.FACING) : Direction.SOUTH;

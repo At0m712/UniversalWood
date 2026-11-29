@@ -42,7 +42,7 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.getWoodType());
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -56,10 +56,20 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.getWoodType());
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             be.setWoodType(woodId);
         }
+    }
+
+    @Override
+    public int getFlammability(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 60;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 15;
     }
 
     @Override
@@ -73,7 +83,7 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
             return List.of(new ItemStack(Items.LADDER));
         }
         ItemStack stack = new ItemStack(this);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        stack.set(ModDataComponents.getWoodType(), woodId);
         return List.of(stack);
     }
 
@@ -87,7 +97,7 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
             return new ItemStack(Items.LADDER);
         }
         ItemStack stack = super.getCloneItemStack(level, pos, state);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        stack.set(ModDataComponents.getWoodType(), woodId);
         return stack;
     }
 }

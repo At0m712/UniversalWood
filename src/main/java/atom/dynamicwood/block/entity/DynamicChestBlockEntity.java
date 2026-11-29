@@ -3,7 +3,6 @@ package atom.dynamicwood.block.entity;
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import atom.dynamicwood.component.ModDataComponents;
-import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
@@ -16,11 +15,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class DynamicChestBlockEntity extends ChestBlockEntity implements DynamicWoodHolder, RenderDataBlockEntity {
+public class DynamicChestBlockEntity extends ChestBlockEntity implements DynamicWoodHolder {
     private ResourceLocation woodType = DynamicWoodBlockEntity.DEFAULT_WOOD;
 
     public DynamicChestBlockEntity(BlockPos pos, BlockState state) {
-        super(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, pos, state);
+        super(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE.get(), pos, state);
     }
 
     @Override
@@ -91,7 +90,7 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
     @Override
     protected void applyImplicitComponents(DataComponentInput components) {
         super.applyImplicitComponents(components);
-        ResourceLocation wood = components.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation wood = components.get(ModDataComponents.getWoodType());
         if (wood != null) {
             this.woodType = wood;
         }
@@ -100,17 +99,12 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder builder) {
         super.collectImplicitComponents(builder);
-        builder.set(ModDataComponents.WOOD_TYPE, getWoodType());
+        builder.set(ModDataComponents.getWoodType(), getWoodType());
     }
 
     @Override
     public void removeComponentsFromTag(CompoundTag tag) {
         super.removeComponentsFromTag(tag);
         tag.remove("wood_type");
-    }
-
-    @Override
-    public Object getRenderData() {
-        return getWoodType();
     }
 }

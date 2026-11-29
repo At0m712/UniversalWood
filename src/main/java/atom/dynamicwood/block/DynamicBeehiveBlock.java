@@ -52,7 +52,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.getWoodType());
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -66,16 +66,26 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE, BeehiveBlockEntity::serverTick);
+        return level.isClientSide ? null : createTickerHelper(type, DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE.get(), BeehiveBlockEntity::serverTick);
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.getWoodType());
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicBeehiveBlockEntity be) {
             be.setWoodType(woodId);
         }
+    }
+
+    @Override
+    public int getFlammability(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 20;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 5;
     }
 
     @Override
@@ -93,7 +103,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
             stack = new ItemStack(Items.BEEHIVE);
         } else {
             stack = new ItemStack(this);
-            stack.set(ModDataComponents.WOOD_TYPE, woodId);
+            stack.set(ModDataComponents.getWoodType(), woodId);
         }
 
         var tool = params.getOptionalParameter(LootContextParams.TOOL);
@@ -132,7 +142,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
             return new ItemStack(Items.BEEHIVE);
         }
         ItemStack stack = super.getCloneItemStack(level, pos, state);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        stack.set(ModDataComponents.getWoodType(), woodId);
         return stack;
     }
 }

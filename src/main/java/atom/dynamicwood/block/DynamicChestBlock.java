@@ -36,7 +36,7 @@ import java.util.List;
 
 public class DynamicChestBlock extends ChestBlock {
     public DynamicChestBlock(BlockBehaviour.Properties properties) {
-        super(properties, () -> DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE);
+        super(properties, DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE::get);
         registerDefaultState(defaultBlockState()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(TYPE, ChestType.SINGLE)
@@ -69,7 +69,7 @@ public class DynamicChestBlock extends ChestBlock {
         BlockPos pos = context.getClickedPos();
         FluidState fluidState = level.getFluidState(pos);
         Direction facing = context.getHorizontalDirection().getOpposite();
-        ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.getWoodType());
         if (woodId == null) {
             woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
         }
@@ -137,13 +137,13 @@ public class DynamicChestBlock extends ChestBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? createTickerHelper(type, DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, ChestBlockEntity::lidAnimateTick) : null;
+        return level.isClientSide ? createTickerHelper(type, DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE.get(), ChestBlockEntity::lidAnimateTick) : null;
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.getWoodType());
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicChestBlockEntity be) {
             be.setWoodType(woodId);
         }
@@ -170,7 +170,7 @@ public class DynamicChestBlock extends ChestBlock {
             return List.of(new ItemStack(Items.CHEST));
         }
         ItemStack stack = new ItemStack(this);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        stack.set(ModDataComponents.getWoodType(), woodId);
         return List.of(stack);
     }
 
@@ -184,7 +184,7 @@ public class DynamicChestBlock extends ChestBlock {
             return new ItemStack(Items.CHEST);
         }
         ItemStack stack = super.getCloneItemStack(level, pos, state);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        stack.set(ModDataComponents.getWoodType(), woodId);
         return stack;
     }
 }

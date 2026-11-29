@@ -1,0 +1,31 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/At0m712/UniversalWood/issues"
+
+[[mods]]
+modId = "dynamicwood"
+version = "${version}"
+displayName = "Universal Wood"
+authors = "At0m712"
+description = '''
+Universal Wood - Crafting Tables, Bookshelves, Ladders, Chests, and Beehives adapting dynamically to any wood type.
+'''
+logoFile = "assets/variants/icon.png"
+
+[[mixins]]
+config = "dynamicwood.mixins.json"
+
+[[dependencies.dynamicwood]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.dynamicwood]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.21.2)"
+ordering = "NONE"
+side = "BOTH"

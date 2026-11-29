@@ -53,7 +53,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.getWoodType());
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -85,10 +85,20 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.getWoodType());
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             be.setWoodType(woodId);
         }
+    }
+
+    @Override
+    public int getFlammability(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 20;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 5;
     }
 
     @Override
@@ -96,7 +106,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
         ItemStack stack = new ItemStack(this);
         if (be instanceof DynamicWoodBlockEntity dynamicBe) {
-            stack.set(ModDataComponents.WOOD_TYPE, dynamicBe.getWoodType());
+            stack.set(ModDataComponents.getWoodType(), dynamicBe.getWoodType());
         }
         return List.of(stack);
     }
@@ -105,7 +115,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         ItemStack stack = super.getCloneItemStack(level, pos, state);
         if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
-            stack.set(ModDataComponents.WOOD_TYPE, be.getWoodType());
+            stack.set(ModDataComponents.getWoodType(), be.getWoodType());
         }
         return stack;
     }
@@ -120,7 +130,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
 
         @Override
         public boolean stillValid(Player player) {
-            return stillValid(this.access, player, DynamicWoodMod.CRAFTING_TABLE)
+            return stillValid(this.access, player, DynamicWoodMod.CRAFTING_TABLE.get())
                     || stillValid(this.access, player, Blocks.CRAFTING_TABLE);
         }
     }
