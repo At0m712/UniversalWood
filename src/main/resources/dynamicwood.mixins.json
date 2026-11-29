@@ -7,9 +7,6 @@
     "BlockBehaviourBlockStateBaseMixin",
     "FireBlockMixin"
   ],
-  "client": [
-    "MovingBlockRenderStateMixin"
-  ],
   "injectors": {
     "defaultRequire": 1
   }

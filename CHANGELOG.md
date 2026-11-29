@@ -1,5 +1,5 @@
-# Universal Wood 26.3-3
+# Universal Wood 1.21.1-fabric-1.0.0
 
-- Added dynamic wood variants for Chests (single and double chests, with wood-tinted body and untinted iron latch)
-- Added dynamic wood variants for Beehives (with wood-tinted body, untinted honey overlay when full, and full bee/POI support)
-- Oak planks continue to craft the vanilla Chest and Beehive
+- Ported Universal Wood to Minecraft 1.21.1 (Fabric)
+- Includes dynamic wood variants for Crafting Tables, Bookshelves, Ladders, Chests, and Beehives
+- Compatible with vanilla and modded wood planks (e.g. Biomes O' Plenty) and resource packs

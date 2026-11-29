@@ -4,15 +4,15 @@ import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import org.jspecify.annotations.Nullable;
 
+import org.jetbrains.annotations.Nullable;
 import java.io.InputStream;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class WoodColorResolver {
     private static final int DEFAULT_OAK_ARGB = 0xFFAE8E5C;
     private static final float BRIGHTNESS_BOOST = 1.18f;
-    private static final ConcurrentHashMap<Identifier, Integer> CACHE = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<ResourceLocation, Integer> CACHE = new ConcurrentHashMap<>();
 
     private WoodColorResolver() {
     }
@@ -29,23 +29,17 @@ public final class WoodColorResolver {
         CACHE.clear();
     }
 
-    public static int getTintArgb(@Nullable Identifier woodId) {
-        Identifier key = (woodId != null) ? woodId : DynamicWoodBlockEntity.DEFAULT_WOOD;
+    public static int getTintArgb(@Nullable ResourceLocation woodId) {
+        ResourceLocation key = (woodId != null) ? woodId : DynamicWoodBlockEntity.DEFAULT_WOOD;
         return CACHE.computeIfAbsent(key, WoodColorResolver::computeTintArgb);
     }
 
-    public static int getTintRgb(@Nullable Identifier woodId) {
-        return getTintArgb(woodId) & 0x00FFFFFF;
-    }
-
-    private static int computeTintArgb(Identifier woodId) {
-        // 1. Sample the plank texture directly from ResourceManager (works for vanilla, modded woods, and resource packs)
+    private static int computeTintArgb(ResourceLocation woodId) {
         Integer sampled = samplePlankTexture(woodId);
         if (sampled != null) {
             return sampled;
         }
 
-        // 2. Fallback to the plank block's MapColor
         Block block = resolvePlankBlock(woodId);
         if (block != null && block != Blocks.AIR) {
             int mapCol = block.defaultMapColor().col;
@@ -57,7 +51,7 @@ public final class WoodColorResolver {
         return DEFAULT_OAK_ARGB;
     }
 
-    private static @Nullable Integer samplePlankTexture(Identifier woodId) {
+    private static @Nullable Integer samplePlankTexture(ResourceLocation woodId) {
         try {
             Minecraft client = Minecraft.getInstance();
             if (client == null) {
@@ -72,7 +66,7 @@ public final class WoodColorResolver {
             if (path.startsWith("block/")) {
                 path = path.substring(6);
             }
-            Identifier textureId = Identifier.fromNamespaceAndPath(woodId.getNamespace(), "textures/block/" + path + ".png");
+            ResourceLocation textureId = ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), "textures/block/" + path + ".png");
             Optional<Resource> res = rm.getResource(textureId);
             if (res.isEmpty()) {
                 return null;
@@ -87,12 +81,13 @@ public final class WoodColorResolver {
                 int h = image.getHeight();
                 for (int y = 0; y < h; y++) {
                     for (int x = 0; x < w; x++) {
-                        int argb = image.getPixel(x, y);
-                        int a = (argb >>> 24) & 0xFF;
+                        // In 1.21.1, getPixelRGBA returns ABGR
+                        int abgr = image.getPixelRGBA(x, y);
+                        int a = (abgr >>> 24) & 0xFF;
                         if (a < 128) continue;
-                        sumR += (argb >>> 16) & 0xFF;
-                        sumG += (argb >>> 8) & 0xFF;
-                        sumB += argb & 0xFF;
+                        sumR += abgr & 0xFF;
+                        sumG += (abgr >>> 8) & 0xFF;
+                        sumB += (abgr >>> 16) & 0xFF;
                         count++;
                     }
                 }
@@ -115,12 +110,12 @@ public final class WoodColorResolver {
         return 0xFF000000 | (br << 16) | (bg << 8) | bb;
     }
 
-    private static @Nullable Block resolvePlankBlock(Identifier woodId) {
+    private static @Nullable Block resolvePlankBlock(ResourceLocation woodId) {
         Block block = BuiltInRegistries.BLOCK.getOptional(woodId).orElse(null);
         if (block == null || block == Blocks.AIR) {
             String path = woodId.getPath();
             if (path.startsWith("block/")) {
-                Identifier cleanId = Identifier.fromNamespaceAndPath(woodId.getNamespace(), path.substring(6));
+                ResourceLocation cleanId = ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), path.substring(6));
                 block = BuiltInRegistries.BLOCK.getOptional(cleanId).orElse(null);
             }
         }

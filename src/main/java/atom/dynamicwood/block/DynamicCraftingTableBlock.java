@@ -6,7 +6,7 @@ import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import atom.dynamicwood.component.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -31,8 +31,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jspecify.annotations.Nullable;
 
+import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class DynamicCraftingTableBlock extends CraftingTableBlock implements EntityBlock {
@@ -53,7 +53,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            Identifier woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -66,11 +66,12 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
-        if (!level.isClientSide()) {
-            player.openMenu(state.getMenuProvider(level, pos));
-            player.awardStat(Stats.INTERACT_WITH_CRAFTING_TABLE);
+        if (level.isClientSide) {
+            return InteractionResult.SUCCESS;
         }
-        return InteractionResult.SUCCESS;
+        player.openMenu(state.getMenuProvider(level, pos));
+        player.awardStat(Stats.INTERACT_WITH_CRAFTING_TABLE);
+        return InteractionResult.CONSUME;
     }
 
     @Override
@@ -84,7 +85,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        Identifier woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             be.setWoodType(woodId);
         }
@@ -101,8 +102,8 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
-        ItemStack stack = super.getCloneItemStack(level, pos, state, includeData);
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        ItemStack stack = super.getCloneItemStack(level, pos, state);
         if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             stack.set(ModDataComponents.WOOD_TYPE, be.getWoodType());
         }

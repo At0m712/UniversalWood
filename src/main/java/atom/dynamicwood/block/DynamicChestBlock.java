@@ -7,16 +7,15 @@ import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import atom.dynamicwood.component.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -31,13 +30,13 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import org.jspecify.annotations.Nullable;
 
+import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class DynamicChestBlock extends ChestBlock {
     public DynamicChestBlock(BlockBehaviour.Properties properties) {
-        super(() -> DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, SoundEvents.CHEST_OPEN, SoundEvents.CHEST_CLOSE, properties);
+        super(properties, () -> DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE);
         registerDefaultState(defaultBlockState()
                 .setValue(FACING, Direction.NORTH)
                 .setValue(TYPE, ChestType.SINGLE)
@@ -51,10 +50,10 @@ public class DynamicChestBlock extends ChestBlock {
         builder.add(DynamicWoodProperties.FIREPROOF);
     }
 
-    private @Nullable Direction candidateSameWoodPartnerFacing(Level level, BlockPos pos, Direction offsetDir, Identifier woodId) {
+    private @Nullable Direction candidateSameWoodPartnerFacing(Level level, BlockPos pos, Direction offsetDir, ResourceLocation woodId) {
         BlockPos neighborPos = pos.relative(offsetDir);
         BlockState neighborState = level.getBlockState(neighborPos);
-        if (chestCanConnectTo(neighborState) && neighborState.getValue(TYPE) == ChestType.SINGLE) {
+        if (neighborState.is(this) && neighborState.getValue(TYPE) == ChestType.SINGLE) {
             if (level.getBlockEntity(neighborPos) instanceof DynamicChestBlockEntity neighborBe) {
                 if (woodId.equals(neighborBe.getWoodType())) {
                     return neighborState.getValue(FACING);
@@ -70,7 +69,7 @@ public class DynamicChestBlock extends ChestBlock {
         BlockPos pos = context.getClickedPos();
         FluidState fluidState = level.getFluidState(pos);
         Direction facing = context.getHorizontalDirection().getOpposite();
-        Identifier woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
         if (woodId == null) {
             woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
         }
@@ -103,12 +102,12 @@ public class DynamicChestBlock extends ChestBlock {
     }
 
     @Override
-    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
         if (state.getValue(WATERLOGGED)) {
-            ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
         }
 
-        if (chestCanConnectTo(neighborState) && direction.getAxis().isHorizontal()) {
+        if (neighborState.is(this) && direction.getAxis().isHorizontal()) {
             ChestType neighborType = neighborState.getValue(TYPE);
             if (state.getValue(TYPE) == ChestType.SINGLE
                     && neighborType != ChestType.SINGLE
@@ -138,13 +137,13 @@ public class DynamicChestBlock extends ChestBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? createTickerHelper(type, DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, ChestBlockEntity::lidAnimateTick) : null;
+        return level.isClientSide ? createTickerHelper(type, DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, ChestBlockEntity::lidAnimateTick) : null;
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        Identifier woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicChestBlockEntity be) {
             be.setWoodType(woodId);
         }
@@ -163,7 +162,7 @@ public class DynamicChestBlock extends ChestBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
-        Identifier woodId = null;
+        ResourceLocation woodId = null;
         if (be instanceof DynamicChestBlockEntity dynamicBe) {
             woodId = dynamicBe.getWoodType();
         }
@@ -176,15 +175,15 @@ public class DynamicChestBlock extends ChestBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
-        Identifier woodId = null;
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        ResourceLocation woodId = null;
         if (level.getBlockEntity(pos) instanceof DynamicChestBlockEntity be) {
             woodId = be.getWoodType();
         }
         if (DynamicWoodMod.isOak(woodId)) {
             return new ItemStack(Items.CHEST);
         }
-        ItemStack stack = super.getCloneItemStack(level, pos, state, includeData);
+        ItemStack stack = super.getCloneItemStack(level, pos, state);
         stack.set(ModDataComponents.WOOD_TYPE, woodId);
         return stack;
     }

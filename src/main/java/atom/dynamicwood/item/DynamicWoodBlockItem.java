@@ -5,7 +5,7 @@ import atom.dynamicwood.component.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +26,7 @@ public class DynamicWoodBlockItem extends BlockItem {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
             ItemStack stack = context.getItemInHand();
-            Identifier woodId = stack.get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
             if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodHolder holder) {
                 holder.setWoodType(woodId);
             }
@@ -36,11 +36,11 @@ public class DynamicWoodBlockItem extends BlockItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        Identifier woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
         if (woodId != null) {
             Item plankItem = BuiltInRegistries.ITEM.getOptional(woodId).orElse(null);
             if (plankItem == null && woodId.getPath().startsWith("block/")) {
-                Identifier itemId = Identifier.fromNamespaceAndPath(woodId.getNamespace(), woodId.getPath().substring(6));
+                ResourceLocation itemId = ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), woodId.getPath().substring(6));
                 plankItem = BuiltInRegistries.ITEM.getOptional(itemId).orElse(null);
             }
             if (plankItem != null) {

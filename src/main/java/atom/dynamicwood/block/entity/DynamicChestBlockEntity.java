@@ -3,31 +3,28 @@ package atom.dynamicwood.block.entity;
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import atom.dynamicwood.component.ModDataComponents;
-import net.fabricmc.fabric.api.blockgetter.v2.RenderDataBlockEntity;
+import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
 public class DynamicChestBlockEntity extends ChestBlockEntity implements DynamicWoodHolder, RenderDataBlockEntity {
-    private Identifier woodType = DynamicWoodBlockEntity.DEFAULT_WOOD;
+    private ResourceLocation woodType = DynamicWoodBlockEntity.DEFAULT_WOOD;
 
     public DynamicChestBlockEntity(BlockPos pos, BlockState state) {
         super(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, pos, state);
     }
 
     @Override
-    public Identifier getWoodType() {
+    public ResourceLocation getWoodType() {
         return woodType != null ? woodType : DynamicWoodBlockEntity.DEFAULT_WOOD;
     }
 
@@ -37,7 +34,7 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
     }
 
     @Override
-    public void setWoodType(Identifier woodType) {
+    public void setWoodType(ResourceLocation woodType) {
         this.woodType = (woodType != null) ? woodType : DynamicWoodBlockEntity.DEFAULT_WOOD;
         setChanged();
         if (level != null) {
@@ -48,7 +45,7 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
                     level.setBlock(worldPosition, currentState.setValue(DynamicWoodProperties.FIREPROOF, fireproof), Block.UPDATE_ALL);
                 }
             }
-            if (!level.isClientSide()) {
+            if (!level.isClientSide) {
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
             } else {
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -57,16 +54,17 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        output.store("wood_type", Identifier.CODEC, getWoodType());
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putString("wood_type", getWoodType().toString());
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        this.woodType = input.read("wood_type", Identifier.CODEC).orElse(DynamicWoodBlockEntity.DEFAULT_WOOD);
-        if (level != null && !level.isClientSide()) {
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        ResourceLocation parsed = tag.contains("wood_type") ? ResourceLocation.tryParse(tag.getString("wood_type")) : null;
+        this.woodType = (parsed != null) ? parsed : DynamicWoodBlockEntity.DEFAULT_WOOD;
+        if (level != null && !level.isClientSide) {
             BlockState currentState = getBlockState();
             if (currentState.hasProperty(DynamicWoodProperties.FIREPROOF)) {
                 boolean fireproof = isFireproof();
@@ -75,7 +73,7 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
                 }
             }
         }
-        if (level != null && level.isClientSide()) {
+        if (level != null && level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -91,9 +89,9 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentGetter components) {
+    protected void applyImplicitComponents(DataComponentInput components) {
         super.applyImplicitComponents(components);
-        Identifier wood = components.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation wood = components.get(ModDataComponents.WOOD_TYPE);
         if (wood != null) {
             this.woodType = wood;
         }
@@ -106,9 +104,9 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
     }
 
     @Override
-    public void removeComponentsFromTag(ValueOutput output) {
-        super.removeComponentsFromTag(output);
-        output.discard("wood_type");
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove("wood_type");
     }
 
     @Override

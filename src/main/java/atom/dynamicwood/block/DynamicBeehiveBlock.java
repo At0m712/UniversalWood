@@ -8,11 +8,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.Bees;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -30,8 +29,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import org.jspecify.annotations.Nullable;
 
+import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 public class DynamicBeehiveBlock extends BeehiveBlock {
@@ -53,7 +52,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            Identifier woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -67,13 +66,13 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? null : createTickerHelper(type, DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE, BeehiveBlockEntity::serverTick);
+        return level.isClientSide ? null : createTickerHelper(type, DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE, BeehiveBlockEntity::serverTick);
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        Identifier woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicBeehiveBlockEntity be) {
             be.setWoodType(woodId);
         }
@@ -81,11 +80,10 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
 
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        // Trigger vanilla BeehiveBlock emergency bee release for TNT/explosions
         super.getDrops(state, params);
 
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
-        Identifier woodId = null;
+        ResourceLocation woodId = null;
         if (be instanceof DynamicBeehiveBlockEntity dynamicBe) {
             woodId = dynamicBe.getWoodType();
         }
@@ -110,7 +108,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
         if (hasSilkTouch) {
             if (be != null) {
                 DataComponentMap components = be.collectComponents();
-                Bees bees = components.get(DataComponents.BEES);
+                List<BeehiveBlockEntity.Occupant> bees = components.get(DataComponents.BEES);
                 if (bees != null) {
                     stack.set(DataComponents.BEES, bees);
                 }
@@ -125,15 +123,15 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
-        Identifier woodId = null;
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        ResourceLocation woodId = null;
         if (level.getBlockEntity(pos) instanceof DynamicBeehiveBlockEntity be) {
             woodId = be.getWoodType();
         }
         if (DynamicWoodMod.isOak(woodId)) {
             return new ItemStack(Items.BEEHIVE);
         }
-        ItemStack stack = super.getCloneItemStack(level, pos, state, includeData);
+        ItemStack stack = super.getCloneItemStack(level, pos, state);
         stack.set(ModDataComponents.WOOD_TYPE, woodId);
         return stack;
     }

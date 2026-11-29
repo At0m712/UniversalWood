@@ -1,11 +1,11 @@
 package atom.dynamicwood.block.entity;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 public interface DynamicWoodHolder {
-    Identifier getWoodType();
+    ResourceLocation getWoodType();
 
-    void setWoodType(Identifier woodType);
+    void setWoodType(ResourceLocation woodType);
 
     boolean isFireproof();
 }

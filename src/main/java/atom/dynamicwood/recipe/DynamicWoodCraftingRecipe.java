@@ -2,51 +2,34 @@ package atom.dynamicwood.recipe;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.component.ModDataComponents;
-import com.mojang.serialization.MapCodec;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
-import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class DynamicWoodCraftingRecipe extends CustomRecipe {
-    public static final TagKey<Item> C_WOODEN_PLANKS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "wooden_planks"));
-    public static final TagKey<Item> C_PLANKS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "planks"));
-    public static final TagKey<Item> C_BOOKS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "books"));
-    public static final TagKey<Item> C_STICKS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "sticks"));
-    public static final TagKey<Item> C_WOOD_STICKS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "wood_sticks"));
-    public static final TagKey<Item> C_HONEYCOMBS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "honeycombs"));
+    public static final TagKey<Item> C_WOODEN_PLANKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "wooden_planks"));
+    public static final TagKey<Item> C_PLANKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "planks"));
+    public static final TagKey<Item> C_BOOKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "books"));
+    public static final TagKey<Item> C_STICKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "sticks"));
+    public static final TagKey<Item> C_WOOD_STICKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "wood_sticks"));
+    public static final TagKey<Item> C_HONEYCOMBS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "honeycombs"));
 
-    public static final RecipeSerializer<DynamicWoodCraftingRecipe> SERIALIZER = new RecipeSerializer<>(
-            MapCodec.unit(DynamicWoodCraftingRecipe::new),
-            StreamCodec.of((buf, recipe) -> {}, buf -> new DynamicWoodCraftingRecipe())
-    );
-
-    public DynamicWoodCraftingRecipe() {
-        super();
-    }
-
-    private static boolean isOak(@Nullable Identifier woodId) {
-        if (woodId == null) {
-            return true;
-        }
-        String path = woodId.getPath();
-        if (path.startsWith("block/")) {
-            path = path.substring(6);
-        }
-        return woodId.getNamespace().equals("minecraft") && path.equals("oak_planks");
+    public DynamicWoodCraftingRecipe(CraftingBookCategory category) {
+        super(category);
     }
 
     public static boolean isPlank(ItemStack stack) {
@@ -79,7 +62,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input) {
+    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
         if (matchesCraftingTable(input)) {
             List<ItemStack> planks = getCraftingTablePlanks(input);
             if (planks.size() == 4) {
@@ -94,7 +77,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
                 if (homogeneous) {
                     ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
-                    Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+                    ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
                     result.set(ModDataComponents.WOOD_TYPE, woodId);
                     return result;
                 } else {
@@ -117,7 +100,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
                 if (homogeneous) {
                     ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
-                    Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+                    ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
                     result.set(ModDataComponents.WOOD_TYPE, woodId);
                     return result;
                 } else {
@@ -139,6 +122,11 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         }
 
         return ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean canCraftInDimensions(int width, int height) {
+        return width >= 2 && height >= 2;
     }
 
     private boolean matchesCraftingTable(CraftingInput input) {
@@ -212,11 +200,9 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         for (int x = minX; x <= maxX; x++) {
             if (!isPlank(input.getItem(x, minY))) return false;
         }
-
         for (int x = minX; x <= maxX; x++) {
             if (!isBook(input.getItem(x, minY + 1))) return false;
         }
-
         for (int x = minX; x <= maxX; x++) {
             if (!isPlank(input.getItem(x, minY + 2))) return false;
         }
@@ -295,10 +281,9 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 && isStick(botLeft) && isStick(botRight);
         if (sticksWithPlank) return true;
 
-        boolean allSticks = isStick(topLeft) && isStick(topRight)
+        return isStick(topLeft) && isStick(topRight)
                 && isStick(midLeft) && isStick(midCenter) && isStick(midRight)
                 && isStick(botLeft) && isStick(botRight);
-        return allSticks;
     }
 
     private ItemStack assembleLadder(CraftingInput input) {
@@ -322,7 +307,6 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         ItemStack botLeft = input.getItem(minX, minY + 2);
         ItemStack botRight = input.getItem(minX + 2, minY + 2);
 
-        // Pattern 1: All 7 are planks
         if (isPlank(topLeft) && isPlank(topRight)
                 && isPlank(midLeft) && isPlank(midCenter) && isPlank(midRight)
                 && isPlank(botLeft) && isPlank(botRight)) {
@@ -333,8 +317,8 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                     && botLeft.is(firstPlank) && botRight.is(firstPlank);
 
             if (homogeneous) {
-                Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                if (isOak(woodId)) {
+                ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+                if (DynamicWoodMod.isOak(woodId)) {
                     return new ItemStack(Items.LADDER, 8);
                 }
                 ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 8);
@@ -345,13 +329,12 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             }
         }
 
-        // Pattern 2: 6 sticks + 1 plank in center
         if (isPlank(midCenter) && isStick(topLeft) && isStick(topRight)
                 && isStick(midLeft) && isStick(midRight)
                 && isStick(botLeft) && isStick(botRight)) {
 
-            Identifier woodId = BuiltInRegistries.ITEM.getKey(midCenter.getItem());
-            if (isOak(woodId)) {
+            ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(midCenter.getItem());
+            if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.LADDER, 4);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 4);
@@ -359,7 +342,6 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             return result;
         }
 
-        // Pattern 3: All 7 are sticks
         return new ItemStack(Items.LADDER, 3);
     }
 
@@ -420,8 +402,8 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             }
         }
         if (homogeneous) {
-            Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-            if (isOak(woodId)) {
+            ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+            if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.CHEST);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.CHEST_ITEM);
@@ -480,8 +462,8 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             }
         }
         if (homogeneous) {
-            Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-            if (isOak(woodId)) {
+            ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+            if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.BEEHIVE);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
@@ -492,7 +474,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     }
 
     @Override
-    public RecipeSerializer<? extends CustomRecipe> getSerializer() {
-        return SERIALIZER;
+    public RecipeSerializer<?> getSerializer() {
+        return BuiltInRegistries.RECIPE_SERIALIZER.get(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "dynamic_crafting"));
     }
 }
