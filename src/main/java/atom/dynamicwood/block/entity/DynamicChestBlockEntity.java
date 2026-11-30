@@ -2,7 +2,6 @@ package atom.dynamicwood.block.entity;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
-import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -13,11 +12,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class DynamicChestBlockEntity extends ChestBlockEntity implements DynamicWoodHolder, RenderDataBlockEntity {
+public class DynamicChestBlockEntity extends ChestBlockEntity implements DynamicWoodHolder {
     private ResourceLocation woodType = DynamicWoodBlockEntity.DEFAULT_WOOD;
 
     public DynamicChestBlockEntity(BlockPos pos, BlockState state) {
-        super(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, pos, state);
+        super(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE.get(), pos, state);
     }
 
     @Override
@@ -83,10 +82,5 @@ public class DynamicChestBlockEntity extends ChestBlockEntity implements Dynamic
     @Override
     public CompoundTag getUpdateTag() {
         return saveWithoutMetadata();
-    }
-
-    @Override
-    public Object getRenderData() {
-        return getWoodType();
     }
 }

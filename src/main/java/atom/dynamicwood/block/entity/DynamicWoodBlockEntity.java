@@ -2,7 +2,7 @@ package atom.dynamicwood.block.entity;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
-import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
+import atom.dynamicwood.client.DynamicWoodModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -12,13 +12,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.model.data.ModelData;
 
-public class DynamicWoodBlockEntity extends BlockEntity implements DynamicWoodHolder, RenderDataBlockEntity {
+public class DynamicWoodBlockEntity extends BlockEntity implements DynamicWoodHolder {
     public static final ResourceLocation DEFAULT_WOOD = new ResourceLocation("minecraft", "oak_planks");
     private ResourceLocation woodType = DEFAULT_WOOD;
 
     public DynamicWoodBlockEntity(BlockPos pos, BlockState state) {
-        super(DynamicWoodMod.WOOD_BLOCK_ENTITY_TYPE, pos, state);
+        super(DynamicWoodMod.WOOD_BLOCK_ENTITY_TYPE.get(), pos, state);
     }
 
     @Override
@@ -46,6 +47,7 @@ public class DynamicWoodBlockEntity extends BlockEntity implements DynamicWoodHo
             if (!level.isClientSide) {
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
             } else {
+                requestModelDataUpdate();
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             }
         }
@@ -72,6 +74,7 @@ public class DynamicWoodBlockEntity extends BlockEntity implements DynamicWoodHo
             }
         }
         if (level != null && level.isClientSide) {
+            requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -87,7 +90,7 @@ public class DynamicWoodBlockEntity extends BlockEntity implements DynamicWoodHo
     }
 
     @Override
-    public Object getRenderData() {
-        return getWoodType();
+    public ModelData getModelData() {
+        return ModelData.builder().with(DynamicWoodModel.WOOD_PROPERTY, getWoodType()).build();
     }
 }

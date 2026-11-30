@@ -63,6 +63,16 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
     }
 
     @Override
+    public int getFlammability(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 60;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 15;
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);

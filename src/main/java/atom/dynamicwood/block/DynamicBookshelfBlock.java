@@ -63,6 +63,16 @@ public class DynamicBookshelfBlock extends Block implements EntityBlock {
     }
 
     @Override
+    public int getFlammability(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 20;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 30;
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         ItemStack tool = params.getOptionalParameter(LootContextParams.TOOL);

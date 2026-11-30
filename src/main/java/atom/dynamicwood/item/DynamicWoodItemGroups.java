@@ -2,9 +2,7 @@ package atom.dynamicwood.item;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.component.ModDataComponents;
-import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -15,6 +13,9 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.RegistryObject;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -22,14 +23,17 @@ import java.util.Set;
 public final class DynamicWoodItemGroups {
     public static final TagKey<Item> C_WOODEN_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wooden_planks"));
     public static final TagKey<Item> C_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "planks"));
+    public static final TagKey<Item> FORGE_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "planks"));
 
-    public static final CreativeModeTab DYNAMIC_WOOD_TAB = Registry.register(
-            BuiltInRegistries.CREATIVE_MODE_TAB,
-            new ResourceLocation(DynamicWoodMod.MOD_ID, "dynamic_wood_tab"),
-            FabricItemGroup.builder()
+    public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, DynamicWoodMod.MOD_ID);
+
+    public static final RegistryObject<CreativeModeTab> DYNAMIC_WOOD_TAB = CREATIVE_TABS.register(
+            "dynamic_wood_tab",
+            () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.dynamicwood.dynamic_wood_tab"))
                     .icon(() -> {
-                        ItemStack icon = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
+                        ItemStack icon = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM.get());
                         ModDataComponents.setWoodType(icon, new ResourceLocation("minecraft", "oak_planks"));
                         return icon;
                     })
@@ -54,29 +58,35 @@ public final class DynamicWoodItemGroups {
                             plankIds.add(id);
                         }
 
+                        for (Holder<Item> holder : BuiltInRegistries.ITEM.getTagOrEmpty(FORGE_PLANKS)) {
+                            ResourceLocation id = holder.unwrapKey().map(ResourceKey::location)
+                                    .orElseGet(() -> BuiltInRegistries.ITEM.getKey(holder.value()));
+                            plankIds.add(id);
+                        }
+
                         if (plankIds.isEmpty()) {
                             plankIds.add(new ResourceLocation("minecraft", "oak_planks"));
                         }
 
                         for (ResourceLocation woodId : plankIds) {
-                            ItemStack craftingTable = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
+                            ItemStack craftingTable = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM.get());
                             ModDataComponents.setWoodType(craftingTable, woodId);
                             output.accept(craftingTable);
 
-                            ItemStack bookshelf = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
+                            ItemStack bookshelf = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM.get());
                             ModDataComponents.setWoodType(bookshelf, woodId);
                             output.accept(bookshelf);
 
                             if (!DynamicWoodMod.isOak(woodId)) {
-                                ItemStack ladder = new ItemStack(DynamicWoodMod.LADDER_ITEM);
+                                ItemStack ladder = new ItemStack(DynamicWoodMod.LADDER_ITEM.get());
                                 ModDataComponents.setWoodType(ladder, woodId);
                                 output.accept(ladder);
 
-                                ItemStack chest = new ItemStack(DynamicWoodMod.CHEST_ITEM);
+                                ItemStack chest = new ItemStack(DynamicWoodMod.CHEST_ITEM.get());
                                 ModDataComponents.setWoodType(chest, woodId);
                                 output.accept(chest);
 
-                                ItemStack beehive = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
+                                ItemStack beehive = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM.get());
                                 ModDataComponents.setWoodType(beehive, woodId);
                                 output.accept(beehive);
                             }
@@ -88,6 +98,7 @@ public final class DynamicWoodItemGroups {
     private DynamicWoodItemGroups() {
     }
 
-    public static void initialize() {
+    public static void register(IEventBus modEventBus) {
+        CREATIVE_TABS.register(modEventBus);
     }
 }

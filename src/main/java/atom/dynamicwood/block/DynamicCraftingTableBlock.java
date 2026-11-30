@@ -93,6 +93,16 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     }
 
     @Override
+    public int getFlammability(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 20;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, BlockGetter level, BlockPos pos, net.minecraft.core.Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 5;
+    }
+
+    @Override
     @SuppressWarnings("deprecation")
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
@@ -122,7 +132,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
 
         @Override
         public boolean stillValid(Player player) {
-            return stillValid(this.access, player, DynamicWoodMod.CRAFTING_TABLE)
+            return stillValid(this.access, player, DynamicWoodMod.CRAFTING_TABLE.get())
                     || stillValid(this.access, player, Blocks.CRAFTING_TABLE);
         }
     }

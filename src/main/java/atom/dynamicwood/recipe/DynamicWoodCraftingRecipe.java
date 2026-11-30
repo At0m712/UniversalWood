@@ -23,9 +23,12 @@ import java.util.List;
 public class DynamicWoodCraftingRecipe extends CustomRecipe {
     public static final TagKey<Item> C_WOODEN_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wooden_planks"));
     public static final TagKey<Item> C_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "planks"));
+    public static final TagKey<Item> FORGE_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "planks"));
     public static final TagKey<Item> C_BOOKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "books"));
+    public static final TagKey<Item> FORGE_BOOKS = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "books"));
     public static final TagKey<Item> C_STICKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "sticks"));
     public static final TagKey<Item> C_WOOD_STICKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wood_sticks"));
+    public static final TagKey<Item> FORGE_RODS_WOODEN = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "rods/wooden"));
     public static final TagKey<Item> C_HONEYCOMBS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "honeycombs"));
 
     public DynamicWoodCraftingRecipe(ResourceLocation id, CraftingBookCategory category) {
@@ -38,17 +41,17 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
     public static boolean isPlank(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        return stack.is(ItemTags.PLANKS) || stack.is(C_WOODEN_PLANKS) || stack.is(C_PLANKS);
+        return stack.is(ItemTags.PLANKS) || stack.is(C_WOODEN_PLANKS) || stack.is(C_PLANKS) || stack.is(FORGE_PLANKS);
     }
 
     public static boolean isBook(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        return stack.is(Items.BOOK) || stack.is(C_BOOKS);
+        return stack.is(Items.BOOK) || stack.is(C_BOOKS) || stack.is(FORGE_BOOKS);
     }
 
     public static boolean isStick(ItemStack stack) {
         if (stack.isEmpty()) return false;
-        return stack.is(Items.STICK) || stack.is(C_STICKS) || stack.is(C_WOOD_STICKS);
+        return stack.is(Items.STICK) || stack.is(C_STICKS) || stack.is(C_WOOD_STICKS) || stack.is(FORGE_RODS_WOODEN);
     }
 
     public static boolean isHoneycomb(ItemStack stack) {
@@ -80,7 +83,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 }
 
                 if (homogeneous) {
-                    ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
+                    ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM.get());
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
                     ModDataComponents.setWoodType(result, woodId);
                     return result;
@@ -103,7 +106,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 }
 
                 if (homogeneous) {
-                    ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
+                    ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM.get());
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
                     ModDataComponents.setWoodType(result, woodId);
                     return result;
@@ -325,7 +328,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 if (DynamicWoodMod.isOak(woodId)) {
                     return new ItemStack(Items.LADDER, 8);
                 }
-                ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 8);
+                ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM.get(), 8);
                 ModDataComponents.setWoodType(result, woodId);
                 return result;
             } else {
@@ -341,7 +344,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.LADDER, 4);
             }
-            ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 4);
+            ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM.get(), 4);
             ModDataComponents.setWoodType(result, woodId);
             return result;
         }
@@ -410,7 +413,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.CHEST);
             }
-            ItemStack result = new ItemStack(DynamicWoodMod.CHEST_ITEM);
+            ItemStack result = new ItemStack(DynamicWoodMod.CHEST_ITEM.get());
             ModDataComponents.setWoodType(result, woodId);
             return result;
         }
@@ -470,7 +473,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             if (DynamicWoodMod.isOak(woodId)) {
                 return new ItemStack(Items.BEEHIVE);
             }
-            ItemStack result = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
+            ItemStack result = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM.get());
             ModDataComponents.setWoodType(result, woodId);
             return result;
         }

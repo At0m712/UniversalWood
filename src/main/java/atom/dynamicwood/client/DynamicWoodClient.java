@@ -3,21 +3,25 @@ package atom.dynamicwood.client;
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodHolder;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
-import net.fabricmc.fabric.api.client.rendering.v1.BlockEntityRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.BuiltinItemRendererRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.ColorProviderRegistry;
-import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import atom.dynamicwood.component.ModDataComponents;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
 import java.util.Map;
 
-public class DynamicWoodClient implements ClientModInitializer {
+@Mod.EventBusSubscriber(modid = DynamicWoodMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public class DynamicWoodClient {
     public static final DynamicWoodModel CRAFTING_TABLE_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.CRAFTING_TABLE);
     public static final DynamicWoodModel BOOKSHELF_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BOOKSHELF);
 
@@ -43,79 +47,81 @@ public class DynamicWoodClient implements ClientModInitializer {
     );
     public static final DynamicWoodModel BEEHIVE_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BEEHIVE, Direction.NORTH, false);
 
-    @Override
-    public void onInitializeClient() {
-        DynamicWoodMod.LOGGER.info("[UniversalWood] Initializing client renderer and model loading plugins...");
+    @SubscribeEvent
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE.get(), DynamicChestRenderer::new);
+    }
 
-        BlockEntityRendererRegistry.register(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, DynamicChestRenderer::new);
-
-        BuiltinItemRendererRegistry.INSTANCE.register(
-                DynamicWoodMod.CHEST_ITEM,
-                (stack, mode, matrices, vertexConsumers, light, overlay) ->
-                        DynamicChestRenderer.renderItem(stack, matrices, vertexConsumers, light, overlay)
-        );
-
-        ColorProviderRegistry.BLOCK.register((state, world, pos, tintIndex) -> {
+    @SubscribeEvent
+    public static void onRegisterBlockColors(RegisterColorHandlersEvent.Block event) {
+        event.register((state, world, pos, tintIndex) -> {
             if (tintIndex != 0) return -1;
             ResourceLocation woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
             if (world != null && pos != null) {
-                Object renderData = world.getBlockEntityRenderData(pos);
-                if (renderData instanceof ResourceLocation id) {
-                    woodId = id;
-                } else {
-                    BlockEntity be = world.getBlockEntity(pos);
-                    if (be instanceof DynamicWoodHolder holder) {
-                        woodId = holder.getWoodType();
-                    }
+                BlockEntity be = world.getBlockEntity(pos);
+                if (be instanceof DynamicWoodHolder holder) {
+                    woodId = holder.getWoodType();
                 }
             }
             return WoodColorResolver.getTintArgb(woodId);
-        }, DynamicWoodMod.BEEHIVE);
+        }, DynamicWoodMod.BEEHIVE.get());
+    }
 
-        ModelLoadingPlugin.register(pluginContext -> {
-            pluginContext.modifyModelAfterBake().register((model, context) -> {
-                if (context.id() instanceof ModelResourceLocation topId) {
-                    String namespace = topId.getNamespace();
-                    String path = topId.getPath();
-                    String variant = topId.getVariant();
-                    boolean isItem = "inventory".equals(variant);
+    @SubscribeEvent
+    public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+        event.register((stack, tintIndex) -> {
+            if (tintIndex != 0) return -1;
+            ResourceLocation woodId = ModDataComponents.getWoodType(stack);
+            return WoodColorResolver.getTintArgb(woodId != null ? woodId : DynamicWoodBlockEntity.DEFAULT_WOOD);
+        }, DynamicWoodMod.BEEHIVE_ITEM.get());
+    }
 
-                    if (DynamicWoodMod.MOD_ID.equals(namespace)) {
-                        if ("crafting_table".equals(path)) {
-                            if (isItem) CRAFTING_TABLE_MODEL.setTransformsFrom(model);
-                            return CRAFTING_TABLE_MODEL;
-                        }
-                        if ("bookshelf".equals(path)) {
-                            if (isItem) BOOKSHELF_MODEL.setTransformsFrom(model);
-                            return BOOKSHELF_MODEL;
-                        }
-                        if ("ladder".equals(path)) {
-                            if (isItem) {
-                                LADDER_ITEM_MODEL.setTransformsFrom(model);
-                                return LADDER_ITEM_MODEL;
-                            }
-                            return LADDER_BLOCK_MODELS.getOrDefault(parseFacing(variant), LADDER_ITEM_MODEL);
-                        }
-                        if ("beehive".equals(path)) {
-                            if (isItem) {
-                                BEEHIVE_ITEM_MODEL.setTransformsFrom(model);
-                                return BEEHIVE_ITEM_MODEL;
-                            }
-                            Direction facing = parseFacing(variant);
-                            boolean honey = variant.contains("honey_level=5");
-                            return honey
-                                    ? BEEHIVE_HONEY_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL)
-                                    : BEEHIVE_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL);
-                        }
+    @SubscribeEvent
+    public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+        Map<ResourceLocation, BakedModel> models = event.getModels();
+        for (Map.Entry<ResourceLocation, BakedModel> entry : models.entrySet()) {
+            if (entry.getKey() instanceof ModelResourceLocation key) {
+                if (!DynamicWoodMod.MOD_ID.equals(key.getNamespace())) continue;
+                String path = key.getPath();
+                String variant = key.getVariant();
+                boolean isItem = "inventory".equals(variant);
+
+                if ("crafting_table".equals(path)) {
+                    if (isItem) CRAFTING_TABLE_MODEL.setTransformsFrom(entry.getValue());
+                    entry.setValue(CRAFTING_TABLE_MODEL);
+                } else if ("bookshelf".equals(path)) {
+                    if (isItem) BOOKSHELF_MODEL.setTransformsFrom(entry.getValue());
+                    entry.setValue(BOOKSHELF_MODEL);
+                } else if ("ladder".equals(path)) {
+                    if (isItem) {
+                        LADDER_ITEM_MODEL.setTransformsFrom(entry.getValue());
+                        entry.setValue(LADDER_ITEM_MODEL);
+                    } else {
+                        entry.setValue(LADDER_BLOCK_MODELS.getOrDefault(parseFacing(variant), LADDER_ITEM_MODEL));
+                    }
+                } else if ("beehive".equals(path)) {
+                    if (isItem) {
+                        BEEHIVE_ITEM_MODEL.setTransformsFrom(entry.getValue());
+                        entry.setValue(BEEHIVE_ITEM_MODEL);
+                    } else {
+                        Direction facing = parseFacing(variant);
+                        boolean honey = variant.contains("honey_level=5");
+                        entry.setValue(honey
+                                ? BEEHIVE_HONEY_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL)
+                                : BEEHIVE_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL));
                     }
                 }
-                return model;
-            });
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRegisterReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((ResourceManagerReloadListener) rm -> {
+            DynamicWoodModel.clearAllCaches();
+            WoodColorResolver.clearCache();
+            DynamicChestRenderer.clearItemModelCache();
         });
-
-        ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new DynamicWoodReloadListener());
-
-        DynamicWoodMod.LOGGER.info("[UniversalWood] Client initialization complete!");
     }
 
     private static Direction parseFacing(String variant) {

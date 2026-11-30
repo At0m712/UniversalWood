@@ -65,7 +65,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE, BeehiveBlockEntity::serverTick);
+        return level.isClientSide ? null : createTickerHelper(type, DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE.get(), BeehiveBlockEntity::serverTick);
     }
 
     @Override
@@ -75,6 +75,16 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicBeehiveBlockEntity be) {
             be.setWoodType(woodId);
         }
+    }
+
+    @Override
+    public int getFlammability(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 20;
+    }
+
+    @Override
+    public int getFireSpreadSpeed(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return state.getValue(DynamicWoodProperties.FIREPROOF) ? 0 : 5;
     }
 
     @Override

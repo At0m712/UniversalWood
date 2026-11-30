@@ -2,7 +2,7 @@ package atom.dynamicwood.block.entity;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
-import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
+import atom.dynamicwood.client.DynamicWoodModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -13,8 +13,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.model.data.ModelData;
 
-public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements DynamicWoodHolder, RenderDataBlockEntity {
+public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements DynamicWoodHolder {
     private ResourceLocation woodType = DynamicWoodBlockEntity.DEFAULT_WOOD;
 
     public DynamicBeehiveBlockEntity(BlockPos pos, BlockState state) {
@@ -23,7 +24,7 @@ public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements Dyn
 
     @Override
     public BlockEntityType<?> getType() {
-        return DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE;
+        return DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE.get();
     }
 
     @Override
@@ -51,6 +52,7 @@ public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements Dyn
             if (!level.isClientSide) {
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
             } else {
+                requestModelDataUpdate();
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             }
         }
@@ -77,6 +79,7 @@ public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements Dyn
             }
         }
         if (level != null && level.isClientSide) {
+            requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -92,7 +95,7 @@ public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements Dyn
     }
 
     @Override
-    public Object getRenderData() {
-        return getWoodType();
+    public ModelData getModelData() {
+        return ModelData.builder().with(DynamicWoodModel.WOOD_PROPERTY, getWoodType()).build();
     }
 }

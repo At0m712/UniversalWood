@@ -2,18 +2,10 @@ package atom.dynamicwood.client;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
-import atom.dynamicwood.block.entity.DynamicWoodHolder;
 import atom.dynamicwood.component.ModDataComponents;
-import net.fabricmc.fabric.api.renderer.v1.Renderer;
-import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
-import net.fabricmc.fabric.api.renderer.v1.material.BlendMode;
-import net.fabricmc.fabric.api.renderer.v1.material.RenderMaterial;
-import net.fabricmc.fabric.api.renderer.v1.mesh.Mesh;
-import net.fabricmc.fabric.api.renderer.v1.mesh.MeshBuilder;
-import net.fabricmc.fabric.api.renderer.v1.mesh.QuadEmitter;
-import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
-import net.fabricmc.fabric.api.renderer.v1.render.RenderContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.BlockElementFace;
 import net.minecraft.client.renderer.block.model.BlockFaceUV;
@@ -27,33 +19,38 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.client.resources.model.ModelState;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.ChunkRenderTypeSet;
+import net.minecraftforge.client.model.IDynamicBakedModel;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelProperty;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Supplier;
 
-public class DynamicWoodModel implements BakedModel, FabricBakedModel {
+public class DynamicWoodModel implements IDynamicBakedModel {
+    public static final ModelProperty<ResourceLocation> WOOD_PROPERTY = new ModelProperty<>();
+
     public enum FurnitureType {
         CRAFTING_TABLE,
         BOOKSHELF,
@@ -65,9 +62,10 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
     }
 
     public record CachedModelData(
-            @Nullable Mesh blockMesh,
-            @Nullable Mesh itemMesh,
-            List<BakedQuad> fallbackQuads,
+            Map<Direction, List<BakedQuad>> solidCulled,
+            Map<Direction, List<BakedQuad>> cutoutCulled,
+            List<BakedQuad> cutoutUnculled,
+            List<BakedQuad> itemQuads,
             TextureAtlasSprite particleSprite
     ) {
     }
@@ -76,6 +74,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
     private static final FaceBakery FACE_BAKERY = new FaceBakery();
     private static final ResourceLocation BAKE_SOURCE_ID = new ResourceLocation(DynamicWoodMod.MOD_ID, "dynamic_wood");
     private static final float EPSILON = 0.008f;
+    private static final ChunkRenderTypeSet BLOCK_RENDER_TYPES = ChunkRenderTypeSet.of(RenderType.solid(), RenderType.cutout());
 
     private static final ItemTransforms CUBE_TRANSFORMS = new ItemTransforms(
             new ItemTransform(new Vector3f(75, 45, 0), new Vector3f(0, 2.5f / 16f, 0), new Vector3f(0.375f, 0.375f, 0.375f)),
@@ -104,6 +103,27 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
     private final boolean blockHoney;
     private final ConcurrentHashMap<ModelCacheKey, CachedModelData> cache = new ConcurrentHashMap<>();
     private @Nullable ItemTransforms customTransforms;
+    private final ItemOverrides itemOverrides = new ItemOverrides() {
+        @Override
+        public @Nullable BakedModel resolve(BakedModel model, ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
+            ResourceLocation woodId = ModDataComponents.getWoodType(stack);
+            if (woodId == null) woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
+            boolean honey = false;
+            if (furnitureType == FurnitureType.BEEHIVE && stack.hasTag()) {
+                CompoundTag blockStateTag = stack.getTag().getCompound("BlockStateTag");
+                if (blockStateTag.contains("honey_level")) {
+                    try {
+                        if (Integer.parseInt(blockStateTag.getString("honey_level")) >= BeehiveBlock.MAX_HONEY_LEVELS) {
+                            honey = true;
+                        }
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+            CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, Direction.NORTH, honey));
+            return new ItemBakedModel(data.itemQuads(), data.particleSprite(), getTransforms(), useAmbientOcclusion());
+        }
+    };
 
     public DynamicWoodModel(FurnitureType furnitureType) {
         this(furnitureType, null, false);
@@ -147,48 +167,17 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         };
     }
 
+    private static Map<Direction, List<BakedQuad>> emptyCulledMap() {
+        Map<Direction, List<BakedQuad>> map = new EnumMap<>(Direction.class);
+        for (Direction dir : Direction.values()) {
+            map.put(dir, new ArrayList<>());
+        }
+        return map;
+    }
+
     private BakedQuad bakeQuad(Vector3f from, Vector3f to, float[] uvs, TextureAtlasSprite sprite, Direction dir, ModelState state, int tintIndex) {
         BlockElementFace face = new BlockElementFace(dir, tintIndex, "", new BlockFaceUV(uvs, 0));
         return FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, state, null, true, BAKE_SOURCE_ID);
-    }
-
-    private @Nullable Mesh buildMesh(List<BakedQuad> quads, BlendMode blendMode, boolean cull, @Nullable Integer tintArgb) {
-        Renderer renderer = RendererAccess.INSTANCE.getRenderer();
-        if (renderer == null) return null;
-        RenderMaterial mat = renderer.materialFinder().blendMode(blendMode).find();
-        MeshBuilder builder = renderer.meshBuilder();
-        QuadEmitter emitter = builder.getEmitter();
-        for (BakedQuad q : quads) {
-            emitter.fromVanilla(q, mat, cull ? q.getDirection() : null);
-            if (tintArgb != null && q.getTintIndex() == 0) {
-                emitter.color(tintArgb, tintArgb, tintArgb, tintArgb);
-                emitter.colorIndex(-1);
-            }
-            emitter.emit();
-        }
-        return builder.build();
-    }
-
-    private @Nullable Mesh buildMeshLayered(List<BakedQuad> solidQuads, List<BakedQuad> cutoutQuads, boolean cull, @Nullable Integer tintArgb) {
-        Renderer renderer = RendererAccess.INSTANCE.getRenderer();
-        if (renderer == null) return null;
-        RenderMaterial solidMat = renderer.materialFinder().blendMode(BlendMode.SOLID).find();
-        RenderMaterial cutoutMat = renderer.materialFinder().blendMode(BlendMode.CUTOUT).find();
-        MeshBuilder builder = renderer.meshBuilder();
-        QuadEmitter emitter = builder.getEmitter();
-        for (BakedQuad q : solidQuads) {
-            emitter.fromVanilla(q, solidMat, cull ? q.getDirection() : null);
-            if (tintArgb != null && q.getTintIndex() == 0) {
-                emitter.color(tintArgb, tintArgb, tintArgb, tintArgb);
-                emitter.colorIndex(-1);
-            }
-            emitter.emit();
-        }
-        for (BakedQuad q : cutoutQuads) {
-            emitter.fromVanilla(q, cutoutMat, cull ? q.getDirection() : null);
-            emitter.emit();
-        }
-        return builder.build();
     }
 
     private CachedModelData buildBeehiveModelData(ResourceLocation woodId, Direction facing, boolean honey) {
@@ -204,8 +193,8 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         if (!isValidSprite(sideSprite)) sideSprite = plankSprite;
         if (!isValidSprite(frontSprite)) frontSprite = plankSprite;
 
-        List<BakedQuad> solidQuads = new ArrayList<>();
-        List<BakedQuad> cutoutQuads = new ArrayList<>();
+        Map<Direction, List<BakedQuad>> solidCulled = emptyCulledMap();
+        Map<Direction, List<BakedQuad>> cutoutCulled = emptyCulledMap();
         List<BakedQuad> allQuads = new ArrayList<>();
         float[] fullUvs = new float[]{0, 0, 16, 16};
         ModelState state = BlockModelRotation.X0_Y0;
@@ -215,7 +204,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
             boolean hasHoneyOverlay = honey && dir == facing && isValidSprite(honeyOverlay);
             if (!hasHoneyOverlay) {
                 BakedQuad q = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, baseSprite, dir, state, 0);
-                solidQuads.add(q);
+                solidCulled.get(dir).add(q);
                 allQuads.add(q);
             } else {
                 Vector3f baseFrom = new Vector3f(0, 0, 0);
@@ -228,18 +217,16 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
                     default -> {}
                 }
                 BakedQuad baseQ = bakeQuad(baseFrom, baseTo, fullUvs, baseSprite, dir, state, 0);
-                solidQuads.add(baseQ);
+                solidCulled.get(dir).add(baseQ);
                 allQuads.add(baseQ);
 
                 BakedQuad overlayQ = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, honeyOverlay, dir, state, -1);
-                cutoutQuads.add(overlayQ);
+                cutoutCulled.get(dir).add(overlayQ);
                 allQuads.add(overlayQ);
             }
         }
 
-        int tintArgb = WoodColorResolver.getTintArgb(woodId);
-        Mesh mesh = buildMeshLayered(solidQuads, cutoutQuads, true, tintArgb);
-        return new CachedModelData(mesh, mesh, allQuads, plankSprite);
+        return new CachedModelData(solidCulled, cutoutCulled, List.of(), allQuads, plankSprite);
     }
 
     private ModelState getLadderRotation(Direction facing) {
@@ -266,18 +253,15 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
             blockQuads.add(bakeQuad(from, to, new float[]{0, 0, 16, 16}, ladderSprite, Direction.NORTH, modelState, -1));
             blockQuads.add(bakeQuad(from, to, new float[]{16, 0, 0, 16}, ladderSprite, Direction.SOUTH, modelState, -1));
 
-            List<BakedQuad> itemQuads = buildLadder3DItemQuads(ladderSprite);
-            return new CachedModelData(buildMesh(blockQuads, BlendMode.CUTOUT, false, null), buildMesh(itemQuads, BlendMode.CUTOUT, false, null), blockQuads, ladderSprite);
+            return new CachedModelData(emptyCulledMap(), emptyCulledMap(), blockQuads, buildLadder3DItemQuads(ladderSprite), ladderSprite);
         }
 
         TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
-        Vector3f railLeftFrom = new Vector3f(2, 0, 15.2f);
-        Vector3f railLeftTo = new Vector3f(4, 16, 15.2f);
+        Vector3f railLeftFrom = new Vector3f(2, 0, 15.2f), railLeftTo = new Vector3f(4, 16, 15.2f);
         blockQuads.add(bakeQuad(railLeftFrom, railLeftTo, new float[]{2, 0, 4, 16}, plankSprite, Direction.NORTH, modelState, -1));
         blockQuads.add(bakeQuad(railLeftFrom, railLeftTo, new float[]{14, 0, 12, 16}, plankSprite, Direction.SOUTH, modelState, -1));
 
-        Vector3f railRightFrom = new Vector3f(12, 0, 15.2f);
-        Vector3f railRightTo = new Vector3f(14, 16, 15.2f);
+        Vector3f railRightFrom = new Vector3f(12, 0, 15.2f), railRightTo = new Vector3f(14, 16, 15.2f);
         blockQuads.add(bakeQuad(railRightFrom, railRightTo, new float[]{12, 0, 14, 16}, plankSprite, Direction.NORTH, modelState, -1));
         blockQuads.add(bakeQuad(railRightFrom, railRightTo, new float[]{4, 0, 2, 16}, plankSprite, Direction.SOUTH, modelState, -1));
 
@@ -292,8 +276,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
             blockQuads.add(bakeQuad(new Vector3f(14, y0, 15.2f), new Vector3f(15, y1, 15.2f), new float[]{2, v0, 1, v1}, plankSprite, Direction.SOUTH, modelState, -1));
         }
 
-        List<BakedQuad> itemQuads = buildLadder3DItemQuads(plankSprite);
-        return new CachedModelData(buildMesh(blockQuads, BlendMode.CUTOUT, false, null), buildMesh(itemQuads, BlendMode.CUTOUT, false, null), blockQuads, plankSprite);
+        return new CachedModelData(emptyCulledMap(), emptyCulledMap(), blockQuads, buildLadder3DItemQuads(plankSprite), plankSprite);
     }
 
     private List<BakedQuad> buildLadder3DItemQuads(TextureAtlasSprite sprite) {
@@ -357,8 +340,8 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         }
 
         TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
-        List<BakedQuad> solidQuads = new ArrayList<>();
-        List<BakedQuad> cutoutQuads = new ArrayList<>();
+        Map<Direction, List<BakedQuad>> solidCulled = emptyCulledMap();
+        Map<Direction, List<BakedQuad>> cutoutCulled = emptyCulledMap();
         List<BakedQuad> allQuads = new ArrayList<>();
         float[] fullUvs = new float[]{0, 0, 16, 16};
         ModelState state = BlockModelRotation.X0_Y0;
@@ -367,7 +350,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
             TextureAtlasSprite overlaySprite = resolveOverlaySprite(dir);
             if (overlaySprite == null) {
                 BakedQuad q = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, plankSprite, dir, state, -1);
-                solidQuads.add(q);
+                solidCulled.get(dir).add(q);
                 allQuads.add(q);
             } else {
                 Vector3f baseFrom = new Vector3f(0, 0, 0);
@@ -381,17 +364,16 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
                     case EAST -> baseTo.x = 16.0f - EPSILON;
                 }
                 BakedQuad baseQ = bakeQuad(baseFrom, baseTo, fullUvs, plankSprite, dir, state, -1);
-                solidQuads.add(baseQ);
+                solidCulled.get(dir).add(baseQ);
                 allQuads.add(baseQ);
 
                 BakedQuad overlayQ = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, overlaySprite, dir, state, -1);
-                cutoutQuads.add(overlayQ);
+                cutoutCulled.get(dir).add(overlayQ);
                 allQuads.add(overlayQ);
             }
         }
 
-        Mesh mesh = buildMeshLayered(solidQuads, cutoutQuads, true, null);
-        return new CachedModelData(mesh, mesh, allQuads, plankSprite);
+        return new CachedModelData(solidCulled, cutoutCulled, List.of(), allQuads, plankSprite);
     }
 
     private CachedModelData buildOakModelData() {
@@ -403,18 +385,20 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
             particleSprite = resolvePlankSprite(DynamicWoodBlockEntity.DEFAULT_WOOD);
         }
 
-        List<BakedQuad> solidQuads = new ArrayList<>();
+        Map<Direction, List<BakedQuad>> solidCulled = emptyCulledMap();
+        List<BakedQuad> allQuads = new ArrayList<>();
         float[] fullUvs = new float[]{0, 0, 16, 16};
         ModelState state = BlockModelRotation.X0_Y0;
 
         for (Direction dir : Direction.values()) {
             TextureAtlasSprite faceSprite = resolveOakFaceSprite(dir);
             if (!isValidSprite(faceSprite)) faceSprite = particleSprite;
-            solidQuads.add(bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, faceSprite, dir, state, -1));
+            BakedQuad q = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, faceSprite, dir, state, -1);
+            solidCulled.get(dir).add(q);
+            allQuads.add(q);
         }
 
-        Mesh mesh = buildMesh(solidQuads, BlendMode.SOLID, true, null);
-        return new CachedModelData(mesh, mesh, solidQuads, particleSprite);
+        return new CachedModelData(solidCulled, emptyCulledMap(), List.of(), allQuads, particleSprite);
     }
 
     private @Nullable TextureAtlasSprite resolveOakFaceSprite(Direction dir) {
@@ -508,34 +492,17 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
     }
 
     @Override
-    public boolean isVanillaAdapter() {
-        return false;
+    public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource rand, ModelData data) {
+        if (furnitureType == FurnitureType.LADDER) {
+            return ChunkRenderTypeSet.of(RenderType.cutout());
+        }
+        return BLOCK_RENDER_TYPES;
     }
 
     @Override
-    public void emitBlockQuads(BlockAndTintGetter level, BlockState state, BlockPos pos, Supplier<RandomSource> randomSupplier, RenderContext context) {
-        ResourceLocation woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
-        if (level != null && pos != null) {
-            Object renderData = level.getBlockEntityRenderData(pos);
-            if (renderData instanceof ResourceLocation id) {
-                woodId = id;
-            } else {
-                BlockEntity be = level.getBlockEntity(pos);
-                if (be instanceof DynamicWoodHolder holder) {
-                    woodId = holder.getWoodType();
-                }
-            }
-        }
-
-        if (pos != null && (woodId == null || woodId.equals(DynamicWoodBlockEntity.DEFAULT_WOOD))) {
-            Minecraft client = Minecraft.getInstance();
-            if (client != null && client.level != null) {
-                BlockEntity be = client.level.getBlockEntity(pos);
-                if (be instanceof DynamicWoodHolder holder) {
-                    woodId = holder.getWoodType();
-                }
-            }
-        }
+    public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand, ModelData extraData, @Nullable RenderType renderType) {
+        ResourceLocation woodId = extraData.get(WOOD_PROPERTY);
+        if (woodId == null) woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
 
         Direction facing = (blockFacing != null) ? blockFacing : Direction.NORTH;
         boolean honey = blockHoney;
@@ -547,40 +514,20 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         }
 
         CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, facing, honey));
-        if (data.blockMesh() != null) {
-            data.blockMesh().outputTo(context.getEmitter());
+        if (side == null) {
+            return (renderType == null || renderType == RenderType.cutout()) ? data.cutoutUnculled() : List.of();
         }
-    }
-
-    @Override
-    public void emitItemQuads(ItemStack stack, Supplier<RandomSource> randomSupplier, RenderContext context) {
-        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
-        if (woodId == null) woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
-
-        boolean honey = false;
-        if (furnitureType == FurnitureType.BEEHIVE && stack.hasTag()) {
-            CompoundTag blockStateTag = stack.getTag().getCompound("BlockStateTag");
-            if (blockStateTag.contains("honey_level")) {
-                try {
-                    if (Integer.parseInt(blockStateTag.getString("honey_level")) >= BeehiveBlock.MAX_HONEY_LEVELS) {
-                        honey = true;
-                    }
-                } catch (NumberFormatException ignored) {
-                }
-            }
+        if (renderType == RenderType.solid()) {
+            return data.solidCulled().getOrDefault(side, List.of());
+        } else if (renderType == RenderType.cutout()) {
+            return data.cutoutCulled().getOrDefault(side, List.of());
+        } else if (renderType == null) {
+            List<BakedQuad> combined = new ArrayList<>();
+            combined.addAll(data.solidCulled().getOrDefault(side, List.of()));
+            combined.addAll(data.cutoutCulled().getOrDefault(side, List.of()));
+            return combined;
         }
-
-        CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, Direction.NORTH, honey));
-        if (data.itemMesh() != null) {
-            data.itemMesh().outputTo(context.getEmitter());
-        }
-    }
-
-    @Override
-    public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction direction, RandomSource random) {
-        if (direction != null) return List.of();
-        Direction facing = (blockFacing != null) ? blockFacing : Direction.NORTH;
-        return getOrBuildModelData(new ModelCacheKey(DynamicWoodBlockEntity.DEFAULT_WOOD, facing, blockHoney)).fallbackQuads();
+        return List.of();
     }
 
     @Override
@@ -617,6 +564,48 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
 
     @Override
     public ItemOverrides getOverrides() {
-        return ItemOverrides.EMPTY;
+        return itemOverrides;
+    }
+
+    private record ItemBakedModel(List<BakedQuad> quads, TextureAtlasSprite particle, ItemTransforms transforms, boolean ao) implements BakedModel {
+        @Override
+        public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction direction, RandomSource random) {
+            return direction == null ? quads : List.of();
+        }
+
+        @Override
+        public boolean useAmbientOcclusion() {
+            return ao;
+        }
+
+        @Override
+        public boolean isGui3d() {
+            return true;
+        }
+
+        @Override
+        public boolean usesBlockLight() {
+            return true;
+        }
+
+        @Override
+        public boolean isCustomRenderer() {
+            return false;
+        }
+
+        @Override
+        public TextureAtlasSprite getParticleIcon() {
+            return particle;
+        }
+
+        @Override
+        public ItemTransforms getTransforms() {
+            return transforms;
+        }
+
+        @Override
+        public ItemOverrides getOverrides() {
+            return ItemOverrides.EMPTY;
+        }
     }
 }
