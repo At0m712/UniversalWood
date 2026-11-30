@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleMenuProvider;
@@ -18,8 +19,8 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CraftingTableBlock;
@@ -31,8 +32,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
-
 import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 public class DynamicCraftingTableBlock extends CraftingTableBlock implements EntityBlock {
@@ -53,7 +54,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = ModDataComponents.getWoodType(context.getItemInHand());
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -65,7 +66,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hitResult) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
@@ -75,7 +76,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     }
 
     @Override
-    protected MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
+    public MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
         return new SimpleMenuProvider(
                 (syncId, playerInventory, player) -> new DynamicCraftingMenu(syncId, playerInventory, ContainerLevelAccess.create(level, pos)),
                 CONTAINER_TITLE
@@ -85,27 +86,28 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             be.setWoodType(woodId);
         }
     }
 
     @Override
-    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+    @SuppressWarnings("deprecation")
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
         ItemStack stack = new ItemStack(this);
         if (be instanceof DynamicWoodBlockEntity dynamicBe) {
-            stack.set(ModDataComponents.WOOD_TYPE, dynamicBe.getWoodType());
+            ModDataComponents.setWoodType(stack, dynamicBe.getWoodType());
         }
         return List.of(stack);
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
         ItemStack stack = super.getCloneItemStack(level, pos, state);
         if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
-            stack.set(ModDataComponents.WOOD_TYPE, be.getWoodType());
+            ModDataComponents.setWoodType(stack, be.getWoodType());
         }
         return stack;
     }

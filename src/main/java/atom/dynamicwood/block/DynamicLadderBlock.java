@@ -11,8 +11,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.LadderBlock;
@@ -22,8 +22,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-
 import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
@@ -42,7 +42,7 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = ModDataComponents.getWoodType(context.getItemInHand());
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -56,14 +56,15 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             be.setWoodType(woodId);
         }
     }
 
     @Override
-    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+    @SuppressWarnings("deprecation")
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
         ResourceLocation woodId = null;
         if (be instanceof DynamicWoodBlockEntity dynamicBe) {
@@ -73,12 +74,12 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
             return List.of(new ItemStack(Items.LADDER));
         }
         ItemStack stack = new ItemStack(this);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        ModDataComponents.setWoodType(stack, woodId);
         return List.of(stack);
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
         ResourceLocation woodId = null;
         if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             woodId = be.getWoodType();
@@ -87,7 +88,7 @@ public class DynamicLadderBlock extends LadderBlock implements EntityBlock {
             return new ItemStack(Items.LADDER);
         }
         ItemStack stack = super.getCloneItemStack(level, pos, state);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        ModDataComponents.setWoodType(stack, woodId);
         return stack;
     }
 }

@@ -2,11 +2,8 @@ package atom.dynamicwood.block.entity;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
-import atom.dynamicwood.component.ModDataComponents;
 import net.fabricmc.fabric.api.blockview.v2.RenderDataBlockEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -27,11 +24,6 @@ public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements Dyn
     @Override
     public BlockEntityType<?> getType() {
         return DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE;
-    }
-
-    @Override
-    public boolean isValidBlockState(BlockState state) {
-        return DynamicWoodMod.BEEHIVE_BLOCK_ENTITY_TYPE.isValid(state);
     }
 
     @Override
@@ -65,14 +57,14 @@ public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements Dyn
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         tag.putString("wood_type", getWoodType().toString());
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
         ResourceLocation parsed = tag.contains("wood_type") ? ResourceLocation.tryParse(tag.getString("wood_type")) : null;
         this.woodType = (parsed != null) ? parsed : DynamicWoodBlockEntity.DEFAULT_WOOD;
         if (level != null && !level.isClientSide) {
@@ -95,29 +87,8 @@ public class DynamicBeehiveBlockEntity extends BeehiveBlockEntity implements Dyn
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveCustomOnly(registries);
-    }
-
-    @Override
-    protected void applyImplicitComponents(DataComponentInput components) {
-        super.applyImplicitComponents(components);
-        ResourceLocation wood = components.get(ModDataComponents.WOOD_TYPE);
-        if (wood != null) {
-            this.woodType = wood;
-        }
-    }
-
-    @Override
-    protected void collectImplicitComponents(DataComponentMap.Builder builder) {
-        super.collectImplicitComponents(builder);
-        builder.set(ModDataComponents.WOOD_TYPE, getWoodType());
-    }
-
-    @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        super.removeComponentsFromTag(tag);
-        tag.remove("wood_type");
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override

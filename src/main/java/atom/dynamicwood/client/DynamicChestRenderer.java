@@ -26,12 +26,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 
 public class DynamicChestRenderer implements BlockEntityRenderer<DynamicChestBlockEntity> {
-    public static final ResourceLocation NORMAL_WOOD_TEX = ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_normal.png");
-    public static final ResourceLocation NORMAL_LOCK_TEX = ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_normal_lock.png");
-    public static final ResourceLocation LEFT_WOOD_TEX = ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_left.png");
-    public static final ResourceLocation LEFT_LOCK_TEX = ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_left_lock.png");
-    public static final ResourceLocation RIGHT_WOOD_TEX = ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_right.png");
-    public static final ResourceLocation RIGHT_LOCK_TEX = ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_right_lock.png");
+    public static final ResourceLocation NORMAL_WOOD_TEX = new ResourceLocation(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_normal.png");
+    public static final ResourceLocation NORMAL_LOCK_TEX = new ResourceLocation(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_normal_lock.png");
+    public static final ResourceLocation LEFT_WOOD_TEX = new ResourceLocation(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_left.png");
+    public static final ResourceLocation LEFT_LOCK_TEX = new ResourceLocation(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_left_lock.png");
+    public static final ResourceLocation RIGHT_WOOD_TEX = new ResourceLocation(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_right.png");
+    public static final ResourceLocation RIGHT_LOCK_TEX = new ResourceLocation(DynamicWoodMod.MOD_ID, "textures/entity/chest/dynamic_right_lock.png");
 
     private final ModelPart lid;
     private final ModelPart bottom;
@@ -78,7 +78,7 @@ public class DynamicChestRenderer implements BlockEntityRenderer<DynamicChestBlo
             itemSingleLock = single.getChild("lock");
         }
 
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
         if (woodId == null) {
             woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
         }
@@ -154,8 +154,12 @@ public class DynamicChestRenderer implements BlockEntityRenderer<DynamicChestBlo
     private static void renderParts(PoseStack poseStack, VertexConsumer consumer, ModelPart lid, ModelPart lock, ModelPart bottom, float open, int light, int overlay, int color) {
         lid.xRot = -(open * ((float) Math.PI / 2f));
         lock.xRot = lid.xRot;
-        lid.render(poseStack, consumer, light, overlay, color);
-        lock.render(poseStack, consumer, light, overlay, color);
-        bottom.render(poseStack, consumer, light, overlay, color);
+        float r = ((color >>> 16) & 0xFF) / 255.0f;
+        float g = ((color >>> 8) & 0xFF) / 255.0f;
+        float b = (color & 0xFF) / 255.0f;
+        float a = ((color >>> 24) & 0xFF) / 255.0f;
+        lid.render(poseStack, consumer, light, overlay, r, g, b, a);
+        lock.render(poseStack, consumer, light, overlay, r, g, b, a);
+        bottom.render(poseStack, consumer, light, overlay, r, g, b, a);
     }
 }

@@ -26,7 +26,7 @@ public class DynamicWoodBlockItem extends BlockItem {
             Level level = context.getLevel();
             BlockPos pos = context.getClickedPos();
             ItemStack stack = context.getItemInHand();
-            ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = ModDataComponents.getWoodType(stack);
             if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodHolder holder) {
                 holder.setWoodType(woodId);
             }
@@ -36,11 +36,11 @@ public class DynamicWoodBlockItem extends BlockItem {
 
     @Override
     public Component getName(ItemStack stack) {
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
         if (woodId != null) {
             Item plankItem = BuiltInRegistries.ITEM.getOptional(woodId).orElse(null);
             if (plankItem == null && woodId.getPath().startsWith("block/")) {
-                ResourceLocation itemId = ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), woodId.getPath().substring(6));
+                ResourceLocation itemId = new ResourceLocation(woodId.getNamespace(), woodId.getPath().substring(6));
                 plankItem = BuiltInRegistries.ITEM.getOptional(itemId).orElse(null);
             }
             if (plankItem != null) {

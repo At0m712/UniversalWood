@@ -2,17 +2,17 @@ package atom.dynamicwood.recipe;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.component.ModDataComponents;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
@@ -21,15 +21,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class DynamicWoodCraftingRecipe extends CustomRecipe {
-    public static final TagKey<Item> C_WOODEN_PLANKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "wooden_planks"));
-    public static final TagKey<Item> C_PLANKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "planks"));
-    public static final TagKey<Item> C_BOOKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "books"));
-    public static final TagKey<Item> C_STICKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "sticks"));
-    public static final TagKey<Item> C_WOOD_STICKS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "wood_sticks"));
-    public static final TagKey<Item> C_HONEYCOMBS = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("c", "honeycombs"));
+    public static final TagKey<Item> C_WOODEN_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wooden_planks"));
+    public static final TagKey<Item> C_PLANKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "planks"));
+    public static final TagKey<Item> C_BOOKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "books"));
+    public static final TagKey<Item> C_STICKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "sticks"));
+    public static final TagKey<Item> C_WOOD_STICKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wood_sticks"));
+    public static final TagKey<Item> C_HONEYCOMBS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "honeycombs"));
 
-    public DynamicWoodCraftingRecipe(CraftingBookCategory category) {
-        super(category);
+    public DynamicWoodCraftingRecipe(ResourceLocation id, CraftingBookCategory category) {
+        super(id, category);
+    }
+
+    private static ItemStack getAt(CraftingContainer input, int x, int y) {
+        return input.getItem(x + y * input.getWidth());
     }
 
     public static boolean isPlank(ItemStack stack) {
@@ -53,7 +57,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     }
 
     @Override
-    public boolean matches(CraftingInput input, Level level) {
+    public boolean matches(CraftingContainer input, Level level) {
         return matchesCraftingTable(input)
                 || matchesBookshelf(input)
                 || matchesLadder(input)
@@ -62,7 +66,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     }
 
     @Override
-    public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+    public ItemStack assemble(CraftingContainer input, RegistryAccess registries) {
         if (matchesCraftingTable(input)) {
             List<ItemStack> planks = getCraftingTablePlanks(input);
             if (planks.size() == 4) {
@@ -78,7 +82,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 if (homogeneous) {
                     ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                    result.set(ModDataComponents.WOOD_TYPE, woodId);
+                    ModDataComponents.setWoodType(result, woodId);
                     return result;
                 } else {
                     return new ItemStack(Items.CRAFTING_TABLE);
@@ -101,7 +105,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 if (homogeneous) {
                     ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                    result.set(ModDataComponents.WOOD_TYPE, woodId);
+                    ModDataComponents.setWoodType(result, woodId);
                     return result;
                 } else {
                     return new ItemStack(Items.BOOKSHELF);
@@ -129,14 +133,14 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         return width >= 2 && height >= 2;
     }
 
-    private boolean matchesCraftingTable(CraftingInput input) {
+    private boolean matchesCraftingTable(CraftingContainer input) {
         int nonAirCount = 0;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
 
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                ItemStack stack = input.getItem(x, y);
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = getAt(input, x, y);
                 if (!stack.isEmpty()) {
                     nonAirCount++;
                     if (x < minX) minX = x;
@@ -152,7 +156,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
         for (int y = minY; y <= maxY; y++) {
             for (int x = minX; x <= maxX; x++) {
-                if (!isPlank(input.getItem(x, y))) {
+                if (!isPlank(getAt(input, x, y))) {
                     return false;
                 }
             }
@@ -161,11 +165,11 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         return true;
     }
 
-    private List<ItemStack> getCraftingTablePlanks(CraftingInput input) {
+    private List<ItemStack> getCraftingTablePlanks(CraftingContainer input) {
         List<ItemStack> planks = new ArrayList<>(4);
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                ItemStack stack = input.getItem(x, y);
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = getAt(input, x, y);
                 if (!stack.isEmpty() && isPlank(stack)) {
                     planks.add(stack);
                 }
@@ -174,16 +178,16 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         return planks;
     }
 
-    private boolean matchesBookshelf(CraftingInput input) {
-        if (input.width() < 3 || input.height() < 3) return false;
+    private boolean matchesBookshelf(CraftingContainer input) {
+        if (input.getWidth() < 3 || input.getHeight() < 3) return false;
 
         int nonAirCount = 0;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
 
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                ItemStack stack = input.getItem(x, y);
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = getAt(input, x, y);
                 if (!stack.isEmpty()) {
                     nonAirCount++;
                     if (x < minX) minX = x;
@@ -198,37 +202,37 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         if (maxX - minX != 2 || maxY - minY != 2) return false;
 
         for (int x = minX; x <= maxX; x++) {
-            if (!isPlank(input.getItem(x, minY))) return false;
+            if (!isPlank(getAt(input, x, minY))) return false;
         }
         for (int x = minX; x <= maxX; x++) {
-            if (!isBook(input.getItem(x, minY + 1))) return false;
+            if (!isBook(getAt(input, x, minY + 1))) return false;
         }
         for (int x = minX; x <= maxX; x++) {
-            if (!isPlank(input.getItem(x, minY + 2))) return false;
+            if (!isPlank(getAt(input, x, minY + 2))) return false;
         }
 
         return true;
     }
 
-    private List<ItemStack> getBookshelfPlanks(CraftingInput input) {
+    private List<ItemStack> getBookshelfPlanks(CraftingContainer input) {
         List<ItemStack> planks = new ArrayList<>(6);
         int minY = Integer.MAX_VALUE;
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                if (!input.getItem(x, y).isEmpty()) {
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                if (!getAt(input, x, y).isEmpty()) {
                     if (y < minY) minY = y;
                 }
             }
         }
 
-        for (int x = 0; x < input.width(); x++) {
-            ItemStack top = input.getItem(x, minY);
+        for (int x = 0; x < input.getWidth(); x++) {
+            ItemStack top = getAt(input, x, minY);
             if (!top.isEmpty() && isPlank(top)) {
                 planks.add(top);
             }
         }
-        for (int x = 0; x < input.width(); x++) {
-            ItemStack bottom = input.getItem(x, minY + 2);
+        for (int x = 0; x < input.getWidth(); x++) {
+            ItemStack bottom = getAt(input, x, minY + 2);
             if (!bottom.isEmpty() && isPlank(bottom)) {
                 planks.add(bottom);
             }
@@ -237,16 +241,16 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         return planks;
     }
 
-    private boolean matchesLadder(CraftingInput input) {
-        if (input.width() < 3 || input.height() < 3) return false;
+    private boolean matchesLadder(CraftingContainer input) {
+        if (input.getWidth() < 3 || input.getHeight() < 3) return false;
 
         int nonAirCount = 0;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
 
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                ItemStack stack = input.getItem(x, y);
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = getAt(input, x, y);
                 if (!stack.isEmpty()) {
                     nonAirCount++;
                     if (x < minX) minX = x;
@@ -260,16 +264,16 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         if (nonAirCount != 7) return false;
         if (maxX - minX != 2 || maxY - minY != 2) return false;
 
-        if (!input.getItem(minX + 1, minY).isEmpty()) return false;
-        if (!input.getItem(minX + 1, minY + 2).isEmpty()) return false;
+        if (!getAt(input, minX + 1, minY).isEmpty()) return false;
+        if (!getAt(input, minX + 1, minY + 2).isEmpty()) return false;
 
-        ItemStack topLeft = input.getItem(minX, minY);
-        ItemStack topRight = input.getItem(minX + 2, minY);
-        ItemStack midLeft = input.getItem(minX, minY + 1);
-        ItemStack midCenter = input.getItem(minX + 1, minY + 1);
-        ItemStack midRight = input.getItem(minX + 2, minY + 1);
-        ItemStack botLeft = input.getItem(minX, minY + 2);
-        ItemStack botRight = input.getItem(minX + 2, minY + 2);
+        ItemStack topLeft = getAt(input, minX, minY);
+        ItemStack topRight = getAt(input, minX + 2, minY);
+        ItemStack midLeft = getAt(input, minX, minY + 1);
+        ItemStack midCenter = getAt(input, minX + 1, minY + 1);
+        ItemStack midRight = getAt(input, minX + 2, minY + 1);
+        ItemStack botLeft = getAt(input, minX, minY + 2);
+        ItemStack botRight = getAt(input, minX + 2, minY + 2);
 
         boolean allPlanks = isPlank(topLeft) && isPlank(topRight)
                 && isPlank(midLeft) && isPlank(midCenter) && isPlank(midRight)
@@ -286,26 +290,26 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 && isStick(botLeft) && isStick(botRight);
     }
 
-    private ItemStack assembleLadder(CraftingInput input) {
+    private ItemStack assembleLadder(CraftingContainer input) {
         int minX = Integer.MAX_VALUE;
         int minY = Integer.MAX_VALUE;
 
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                if (!input.getItem(x, y).isEmpty()) {
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                if (!getAt(input, x, y).isEmpty()) {
                     if (x < minX) minX = x;
                     if (y < minY) minY = y;
                 }
             }
         }
 
-        ItemStack topLeft = input.getItem(minX, minY);
-        ItemStack topRight = input.getItem(minX + 2, minY);
-        ItemStack midLeft = input.getItem(minX, minY + 1);
-        ItemStack midCenter = input.getItem(minX + 1, minY + 1);
-        ItemStack midRight = input.getItem(minX + 2, minY + 1);
-        ItemStack botLeft = input.getItem(minX, minY + 2);
-        ItemStack botRight = input.getItem(minX + 2, minY + 2);
+        ItemStack topLeft = getAt(input, minX, minY);
+        ItemStack topRight = getAt(input, minX + 2, minY);
+        ItemStack midLeft = getAt(input, minX, minY + 1);
+        ItemStack midCenter = getAt(input, minX + 1, minY + 1);
+        ItemStack midRight = getAt(input, minX + 2, minY + 1);
+        ItemStack botLeft = getAt(input, minX, minY + 2);
+        ItemStack botRight = getAt(input, minX + 2, minY + 2);
 
         if (isPlank(topLeft) && isPlank(topRight)
                 && isPlank(midLeft) && isPlank(midCenter) && isPlank(midRight)
@@ -322,7 +326,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                     return new ItemStack(Items.LADDER, 8);
                 }
                 ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 8);
-                result.set(ModDataComponents.WOOD_TYPE, woodId);
+                ModDataComponents.setWoodType(result, woodId);
                 return result;
             } else {
                 return new ItemStack(Items.LADDER, 8);
@@ -338,23 +342,23 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 return new ItemStack(Items.LADDER, 4);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 4);
-            result.set(ModDataComponents.WOOD_TYPE, woodId);
+            ModDataComponents.setWoodType(result, woodId);
             return result;
         }
 
         return new ItemStack(Items.LADDER, 3);
     }
 
-    private boolean matchesChest(CraftingInput input) {
-        if (input.width() < 3 || input.height() < 3) return false;
+    private boolean matchesChest(CraftingContainer input) {
+        if (input.getWidth() < 3 || input.getHeight() < 3) return false;
 
         int nonAirCount = 0;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
 
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                ItemStack stack = input.getItem(x, y);
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = getAt(input, x, y);
                 if (!stack.isEmpty()) {
                     nonAirCount++;
                     if (x < minX) minX = x;
@@ -367,12 +371,12 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
         if (nonAirCount != 8) return false;
         if (maxX - minX != 2 || maxY - minY != 2) return false;
-        if (!input.getItem(minX + 1, minY + 1).isEmpty()) return false;
+        if (!getAt(input, minX + 1, minY + 1).isEmpty()) return false;
 
         for (int y = minY; y <= maxY; y++) {
             for (int x = minX; x <= maxX; x++) {
                 if (x == minX + 1 && y == minY + 1) continue;
-                if (!isPlank(input.getItem(x, y))) {
+                if (!isPlank(getAt(input, x, y))) {
                     return false;
                 }
             }
@@ -380,11 +384,11 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         return true;
     }
 
-    private ItemStack assembleChest(CraftingInput input) {
+    private ItemStack assembleChest(CraftingContainer input) {
         List<ItemStack> planks = new ArrayList<>(8);
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                ItemStack stack = input.getItem(x, y);
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = getAt(input, x, y);
                 if (!stack.isEmpty() && isPlank(stack)) {
                     planks.add(stack);
                 }
@@ -407,22 +411,22 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 return new ItemStack(Items.CHEST);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.CHEST_ITEM);
-            result.set(ModDataComponents.WOOD_TYPE, woodId);
+            ModDataComponents.setWoodType(result, woodId);
             return result;
         }
         return new ItemStack(Items.CHEST);
     }
 
-    private boolean matchesBeehive(CraftingInput input) {
-        if (input.width() < 3 || input.height() < 3) return false;
+    private boolean matchesBeehive(CraftingContainer input) {
+        if (input.getWidth() < 3 || input.getHeight() < 3) return false;
 
         int nonAirCount = 0;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
 
-        for (int y = 0; y < input.height(); y++) {
-            for (int x = 0; x < input.width(); x++) {
-                ItemStack stack = input.getItem(x, y);
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = getAt(input, x, y);
                 if (!stack.isEmpty()) {
                     nonAirCount++;
                     if (x < minX) minX = x;
@@ -437,18 +441,18 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         if (maxX - minX != 2 || maxY - minY != 2) return false;
 
         for (int x = minX; x <= maxX; x++) {
-            if (!isPlank(input.getItem(x, minY))) return false;
+            if (!isPlank(getAt(input, x, minY))) return false;
         }
         for (int x = minX; x <= maxX; x++) {
-            if (!isHoneycomb(input.getItem(x, minY + 1))) return false;
+            if (!isHoneycomb(getAt(input, x, minY + 1))) return false;
         }
         for (int x = minX; x <= maxX; x++) {
-            if (!isPlank(input.getItem(x, minY + 2))) return false;
+            if (!isPlank(getAt(input, x, minY + 2))) return false;
         }
         return true;
     }
 
-    private ItemStack assembleBeehive(CraftingInput input) {
+    private ItemStack assembleBeehive(CraftingContainer input) {
         List<ItemStack> planks = getBookshelfPlanks(input);
         if (planks.size() != 6) {
             return ItemStack.EMPTY;
@@ -467,7 +471,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 return new ItemStack(Items.BEEHIVE);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
-            result.set(ModDataComponents.WOOD_TYPE, woodId);
+            ModDataComponents.setWoodType(result, woodId);
             return result;
         }
         return new ItemStack(Items.BEEHIVE);
@@ -475,6 +479,6 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
     @Override
     public RecipeSerializer<?> getSerializer() {
-        return BuiltInRegistries.RECIPE_SERIALIZER.get(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "dynamic_crafting"));
+        return BuiltInRegistries.RECIPE_SERIALIZER.get(new ResourceLocation(DynamicWoodMod.MOD_ID, "dynamic_crafting"));
     }
 }

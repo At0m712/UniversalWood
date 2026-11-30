@@ -74,38 +74,39 @@ public class DynamicWoodClient implements ClientModInitializer {
 
         ModelLoadingPlugin.register(pluginContext -> {
             pluginContext.modifyModelAfterBake().register((model, context) -> {
-                ModelResourceLocation topId = context.topLevelId();
-                if (topId != null) {
-                    ResourceLocation id = topId.id();
+                if (context.id() instanceof ModelResourceLocation topId) {
+                    String namespace = topId.getNamespace();
+                    String path = topId.getPath();
                     String variant = topId.getVariant();
                     boolean isItem = "inventory".equals(variant);
 
-                    if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "crafting_table"))) {
-                        if (isItem) CRAFTING_TABLE_MODEL.setTransformsFrom(model);
-                        return CRAFTING_TABLE_MODEL;
-                    }
-                    if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "bookshelf"))) {
-                        if (isItem) BOOKSHELF_MODEL.setTransformsFrom(model);
-                        return BOOKSHELF_MODEL;
-                    }
-                    if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "ladder"))) {
-                        if (isItem) {
-                            LADDER_ITEM_MODEL.setTransformsFrom(model);
-                            return LADDER_ITEM_MODEL;
+                    if (DynamicWoodMod.MOD_ID.equals(namespace)) {
+                        if ("crafting_table".equals(path)) {
+                            if (isItem) CRAFTING_TABLE_MODEL.setTransformsFrom(model);
+                            return CRAFTING_TABLE_MODEL;
                         }
-                        Direction facing = parseFacing(variant);
-                        return LADDER_BLOCK_MODELS.getOrDefault(facing, LADDER_ITEM_MODEL);
-                    }
-                    if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "beehive"))) {
-                        if (isItem) {
-                            BEEHIVE_ITEM_MODEL.setTransformsFrom(model);
-                            return BEEHIVE_ITEM_MODEL;
+                        if ("bookshelf".equals(path)) {
+                            if (isItem) BOOKSHELF_MODEL.setTransformsFrom(model);
+                            return BOOKSHELF_MODEL;
                         }
-                        Direction facing = parseFacing(variant);
-                        boolean honey = variant.contains("honey_level=5");
-                        return honey
-                                ? BEEHIVE_HONEY_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL)
-                                : BEEHIVE_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL);
+                        if ("ladder".equals(path)) {
+                            if (isItem) {
+                                LADDER_ITEM_MODEL.setTransformsFrom(model);
+                                return LADDER_ITEM_MODEL;
+                            }
+                            return LADDER_BLOCK_MODELS.getOrDefault(parseFacing(variant), LADDER_ITEM_MODEL);
+                        }
+                        if ("beehive".equals(path)) {
+                            if (isItem) {
+                                BEEHIVE_ITEM_MODEL.setTransformsFrom(model);
+                                return BEEHIVE_ITEM_MODEL;
+                            }
+                            Direction facing = parseFacing(variant);
+                            boolean honey = variant.contains("honey_level=5");
+                            return honey
+                                    ? BEEHIVE_HONEY_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL)
+                                    : BEEHIVE_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL);
+                        }
                     }
                 }
                 return model;

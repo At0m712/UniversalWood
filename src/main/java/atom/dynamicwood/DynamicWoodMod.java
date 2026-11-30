@@ -25,10 +25,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import org.jetbrains.annotations.Nullable;
 
 public class DynamicWoodMod implements ModInitializer {
     public static final String MOD_ID = "dynamicwood";
@@ -36,79 +35,79 @@ public class DynamicWoodMod implements ModInitializer {
 
     public static final DynamicCraftingTableBlock CRAFTING_TABLE = Registry.register(
             BuiltInRegistries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "crafting_table"),
-            new DynamicCraftingTableBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE))
+            new ResourceLocation(MOD_ID, "crafting_table"),
+            new DynamicCraftingTableBlock(BlockBehaviour.Properties.copy(Blocks.CRAFTING_TABLE))
     );
 
     public static final DynamicBookshelfBlock BOOKSHELF = Registry.register(
             BuiltInRegistries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "bookshelf"),
-            new DynamicBookshelfBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BOOKSHELF))
+            new ResourceLocation(MOD_ID, "bookshelf"),
+            new DynamicBookshelfBlock(BlockBehaviour.Properties.copy(Blocks.BOOKSHELF))
     );
 
     public static final DynamicLadderBlock LADDER = Registry.register(
             BuiltInRegistries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "ladder"),
-            new DynamicLadderBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LADDER))
+            new ResourceLocation(MOD_ID, "ladder"),
+            new DynamicLadderBlock(BlockBehaviour.Properties.copy(Blocks.LADDER))
     );
 
     public static final DynamicChestBlock CHEST = Registry.register(
             BuiltInRegistries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "chest"),
-            new DynamicChestBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHEST))
+            new ResourceLocation(MOD_ID, "chest"),
+            new DynamicChestBlock(BlockBehaviour.Properties.copy(Blocks.CHEST))
     );
 
     public static final DynamicBeehiveBlock BEEHIVE = Registry.register(
             BuiltInRegistries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "beehive"),
-            new DynamicBeehiveBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BEEHIVE))
+            new ResourceLocation(MOD_ID, "beehive"),
+            new DynamicBeehiveBlock(BlockBehaviour.Properties.copy(Blocks.BEEHIVE))
     );
 
     public static final DynamicWoodBlockItem CRAFTING_TABLE_ITEM = Registry.register(
             BuiltInRegistries.ITEM,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "crafting_table"),
+            new ResourceLocation(MOD_ID, "crafting_table"),
             new DynamicWoodBlockItem(CRAFTING_TABLE, new Item.Properties())
     );
 
     public static final DynamicWoodBlockItem BOOKSHELF_ITEM = Registry.register(
             BuiltInRegistries.ITEM,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "bookshelf"),
+            new ResourceLocation(MOD_ID, "bookshelf"),
             new DynamicWoodBlockItem(BOOKSHELF, new Item.Properties())
     );
 
     public static final DynamicWoodBlockItem LADDER_ITEM = Registry.register(
             BuiltInRegistries.ITEM,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "ladder"),
+            new ResourceLocation(MOD_ID, "ladder"),
             new DynamicWoodBlockItem(LADDER, new Item.Properties())
     );
 
     public static final DynamicWoodBlockItem CHEST_ITEM = Registry.register(
             BuiltInRegistries.ITEM,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "chest"),
+            new ResourceLocation(MOD_ID, "chest"),
             new DynamicWoodBlockItem(CHEST, new Item.Properties())
     );
 
     public static final DynamicWoodBlockItem BEEHIVE_ITEM = Registry.register(
             BuiltInRegistries.ITEM,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "beehive"),
+            new ResourceLocation(MOD_ID, "beehive"),
             new DynamicWoodBlockItem(BEEHIVE, new Item.Properties())
     );
 
     public static final BlockEntityType<DynamicWoodBlockEntity> WOOD_BLOCK_ENTITY_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_wood"),
+            new ResourceLocation(MOD_ID, "dynamic_wood"),
             FabricBlockEntityTypeBuilder.create(DynamicWoodBlockEntity::new, CRAFTING_TABLE, BOOKSHELF, LADDER).build()
     );
 
     public static final BlockEntityType<DynamicChestBlockEntity> CHEST_BLOCK_ENTITY_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_chest"),
+            new ResourceLocation(MOD_ID, "dynamic_chest"),
             FabricBlockEntityTypeBuilder.create(DynamicChestBlockEntity::new, CHEST).build()
     );
 
     public static final BlockEntityType<DynamicBeehiveBlockEntity> BEEHIVE_BLOCK_ENTITY_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_beehive"),
+            new ResourceLocation(MOD_ID, "dynamic_beehive"),
             FabricBlockEntityTypeBuilder.create(DynamicBeehiveBlockEntity::new, BEEHIVE).build()
     );
 
@@ -137,7 +136,7 @@ public class DynamicWoodMod implements ModInitializer {
         if (path.contains("crimson") || path.contains("warped") || path.contains("nether") || woodId.getNamespace().contains("nether")) {
             return true;
         }
-        ResourceLocation blockId = ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), path);
+        ResourceLocation blockId = new ResourceLocation(woodId.getNamespace(), path);
         Block block = BuiltInRegistries.BLOCK.getOptional(blockId).orElse(null);
         if (block != null) {
             return !block.defaultBlockState().ignitedByLava();
@@ -153,7 +152,7 @@ public class DynamicWoodMod implements ModInitializer {
 
         Registry.register(
                 BuiltInRegistries.RECIPE_SERIALIZER,
-                ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_crafting"),
+                new ResourceLocation(MOD_ID, "dynamic_crafting"),
                 new SimpleCraftingRecipeSerializer<>(DynamicWoodCraftingRecipe::new)
         );
 
@@ -162,7 +161,7 @@ public class DynamicWoodMod implements ModInitializer {
         FlammableBlockRegistry.getDefaultInstance().add(LADDER, 15, 60);
         FlammableBlockRegistry.getDefaultInstance().add(BEEHIVE, 5, 20);
 
-        PointOfInterestHelper.register(ResourceLocation.fromNamespaceAndPath(MOD_ID, "beehive"), 0, 1, BEEHIVE);
+        PointOfInterestHelper.register(new ResourceLocation(MOD_ID, "beehive"), 0, 1, BEEHIVE);
 
         LOGGER.info("[UniversalWood] Successfully initialized!");
     }

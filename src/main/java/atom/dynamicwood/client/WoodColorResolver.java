@@ -11,8 +11,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-
 import org.jetbrains.annotations.Nullable;
+
 import java.io.InputStream;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,7 +66,7 @@ public final class WoodColorResolver {
             if (path.startsWith("block/")) {
                 path = path.substring(6);
             }
-            ResourceLocation textureId = ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), "textures/block/" + path + ".png");
+            ResourceLocation textureId = new ResourceLocation(woodId.getNamespace(), "textures/block/" + path + ".png");
             Optional<Resource> res = rm.getResource(textureId);
             if (res.isEmpty()) {
                 return null;
@@ -81,7 +81,6 @@ public final class WoodColorResolver {
                 int h = image.getHeight();
                 for (int y = 0; y < h; y++) {
                     for (int x = 0; x < w; x++) {
-                        // In 1.21.1, getPixelRGBA returns ABGR
                         int abgr = image.getPixelRGBA(x, y);
                         int a = (abgr >>> 24) & 0xFF;
                         if (a < 128) continue;
@@ -115,7 +114,7 @@ public final class WoodColorResolver {
         if (block == null || block == Blocks.AIR) {
             String path = woodId.getPath();
             if (path.startsWith("block/")) {
-                ResourceLocation cleanId = ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), path.substring(6));
+                ResourceLocation cleanId = new ResourceLocation(woodId.getNamespace(), path.substring(6));
                 block = BuiltInRegistries.BLOCK.getOptional(cleanId).orElse(null);
             }
         }

@@ -5,16 +5,15 @@ import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import atom.dynamicwood.component.ModDataComponents;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -23,8 +22,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-
 import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 public class DynamicBookshelfBlock extends Block implements EntityBlock {
@@ -43,7 +42,7 @@ public class DynamicBookshelfBlock extends Block implements EntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = ModDataComponents.getWoodType(context.getItemInHand());
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -57,27 +56,22 @@ public class DynamicBookshelfBlock extends Block implements EntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
             be.setWoodType(woodId);
         }
     }
 
     @Override
-    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        var tool = params.getOptionalParameter(LootContextParams.TOOL);
-        boolean hasSilkTouch = false;
-        if (tool != null) {
-            ItemEnchantments enchs = tool.get(DataComponents.ENCHANTMENTS);
-            if (enchs != null) {
-                hasSilkTouch = enchs.keySet().stream().anyMatch(h -> h.is(Enchantments.SILK_TOUCH));
-            }
-        }
+    @SuppressWarnings("deprecation")
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        ItemStack tool = params.getOptionalParameter(LootContextParams.TOOL);
+        boolean hasSilkTouch = tool != null && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.SILK_TOUCH, tool) > 0;
         if (hasSilkTouch) {
             BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
             ItemStack stack = new ItemStack(this);
             if (be instanceof DynamicWoodBlockEntity dynamicBe) {
-                stack.set(ModDataComponents.WOOD_TYPE, dynamicBe.getWoodType());
+                ModDataComponents.setWoodType(stack, dynamicBe.getWoodType());
             }
             return List.of(stack);
         }
@@ -86,10 +80,10 @@ public class DynamicBookshelfBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
         ItemStack stack = super.getCloneItemStack(level, pos, state);
         if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
-            stack.set(ModDataComponents.WOOD_TYPE, be.getWoodType());
+            ModDataComponents.setWoodType(stack, be.getWoodType());
         }
         return stack;
     }

@@ -6,18 +6,17 @@ import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import atom.dynamicwood.component.ModDataComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BeehiveBlockEntity;
@@ -29,8 +28,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-
 import org.jetbrains.annotations.Nullable;
+
 import java.util.List;
 
 public class DynamicBeehiveBlock extends BeehiveBlock {
@@ -52,7 +51,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         BlockState state = super.getStateForPlacement(context);
         if (state != null) {
-            ResourceLocation woodId = context.getItemInHand().get(ModDataComponents.WOOD_TYPE);
+            ResourceLocation woodId = ModDataComponents.getWoodType(context.getItemInHand());
             state = state.setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
         }
         return state;
@@ -72,14 +71,14 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
         if (woodId != null && level.getBlockEntity(pos) instanceof DynamicBeehiveBlockEntity be) {
             be.setWoodType(woodId);
         }
     }
 
     @Override
-    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         super.getDrops(state, params);
 
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
@@ -93,29 +92,23 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
             stack = new ItemStack(Items.BEEHIVE);
         } else {
             stack = new ItemStack(this);
-            stack.set(ModDataComponents.WOOD_TYPE, woodId);
+            ModDataComponents.setWoodType(stack, woodId);
         }
 
-        var tool = params.getOptionalParameter(LootContextParams.TOOL);
-        boolean hasSilkTouch = false;
-        if (tool != null) {
-            ItemEnchantments enchs = tool.get(DataComponents.ENCHANTMENTS);
-            if (enchs != null) {
-                hasSilkTouch = enchs.keySet().stream().anyMatch(h -> h.is(Enchantments.SILK_TOUCH));
-            }
-        }
+        ItemStack tool = params.getOptionalParameter(LootContextParams.TOOL);
+        boolean hasSilkTouch = tool != null && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.SILK_TOUCH, tool) > 0;
 
         if (hasSilkTouch) {
             if (be != null) {
-                DataComponentMap components = be.collectComponents();
-                List<BeehiveBlockEntity.Occupant> bees = components.get(DataComponents.BEES);
-                if (bees != null) {
-                    stack.set(DataComponents.BEES, bees);
+                CompoundTag beTag = be.saveWithoutMetadata();
+                if (beTag.contains("Bees")) {
+                    BlockItem.setBlockEntityData(stack, be.getType(), beTag);
                 }
             }
             int honeyLevel = state.getValue(HONEY_LEVEL);
             if (honeyLevel > 0) {
-                stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(HONEY_LEVEL, honeyLevel));
+                CompoundTag blockStateTag = stack.getOrCreateTagElement("BlockStateTag");
+                blockStateTag.putString("honey_level", Integer.toString(honeyLevel));
             }
         }
 
@@ -123,7 +116,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
     }
 
     @Override
-    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
         ResourceLocation woodId = null;
         if (level.getBlockEntity(pos) instanceof DynamicBeehiveBlockEntity be) {
             woodId = be.getWoodType();
@@ -132,7 +125,7 @@ public class DynamicBeehiveBlock extends BeehiveBlock {
             return new ItemStack(Items.BEEHIVE);
         }
         ItemStack stack = super.getCloneItemStack(level, pos, state);
-        stack.set(ModDataComponents.WOOD_TYPE, woodId);
+        ModDataComponents.setWoodType(stack, woodId);
         return stack;
     }
 }

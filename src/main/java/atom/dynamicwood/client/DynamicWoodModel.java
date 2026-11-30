@@ -4,7 +4,6 @@ import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodHolder;
 import atom.dynamicwood.component.ModDataComponents;
-import com.mojang.math.OctahedralGroup;
 import net.fabricmc.fabric.api.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.renderer.v1.RendererAccess;
 import net.fabricmc.fabric.api.renderer.v1.material.BlendMode;
@@ -30,15 +29,14 @@ import net.minecraft.client.resources.model.BlockModelRotation;
 import net.minecraft.client.resources.model.ModelState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
@@ -46,9 +44,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
-import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -76,6 +74,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
 
     private static final List<DynamicWoodModel> REGISTERED_MODELS = new CopyOnWriteArrayList<>();
     private static final FaceBakery FACE_BAKERY = new FaceBakery();
+    private static final ResourceLocation BAKE_SOURCE_ID = new ResourceLocation(DynamicWoodMod.MOD_ID, "dynamic_wood");
     private static final float EPSILON = 0.008f;
 
     private static final ItemTransforms CUBE_TRANSFORMS = new ItemTransforms(
@@ -150,7 +149,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
 
     private BakedQuad bakeQuad(Vector3f from, Vector3f to, float[] uvs, TextureAtlasSprite sprite, Direction dir, ModelState state, int tintIndex) {
         BlockElementFace face = new BlockElementFace(dir, tintIndex, "", new BlockFaceUV(uvs, 0));
-        return FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, state, null, true);
+        return FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, state, null, true, BAKE_SOURCE_ID);
     }
 
     private @Nullable Mesh buildMesh(List<BakedQuad> quads, BlendMode blendMode, boolean cull, @Nullable Integer tintArgb) {
@@ -196,10 +195,10 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         TextureAtlas atlas = getBlockAtlas();
         TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
 
-        TextureAtlasSprite endSprite = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/beehive_end_base"), ResourceLocation.withDefaultNamespace("block/beehive_end")) : null;
-        TextureAtlasSprite sideSprite = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/beehive_side_base"), ResourceLocation.withDefaultNamespace("block/beehive_side")) : null;
-        TextureAtlasSprite frontSprite = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/beehive_front_base"), ResourceLocation.withDefaultNamespace("block/beehive_front")) : null;
-        TextureAtlasSprite honeyOverlay = (honey && atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/beehive_front_honey_overlay"), null) : null;
+        TextureAtlasSprite endSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/beehive_end_base"), new ResourceLocation("minecraft", "block/beehive_end")) : null;
+        TextureAtlasSprite sideSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/beehive_side_base"), new ResourceLocation("minecraft", "block/beehive_side")) : null;
+        TextureAtlasSprite frontSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/beehive_front_base"), new ResourceLocation("minecraft", "block/beehive_front")) : null;
+        TextureAtlasSprite honeyOverlay = (honey && atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/beehive_front_honey_overlay"), null) : null;
 
         if (!isValidSprite(endSprite)) endSprite = plankSprite;
         if (!isValidSprite(sideSprite)) sideSprite = plankSprite;
@@ -259,7 +258,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
 
         if (DynamicWoodMod.isOak(woodId)) {
             TextureAtlas atlas = getBlockAtlas();
-            TextureAtlasSprite ladderSprite = (atlas != null) ? atlas.getSprite(ResourceLocation.withDefaultNamespace("block/ladder")) : null;
+            TextureAtlasSprite ladderSprite = (atlas != null) ? atlas.getSprite(new ResourceLocation("minecraft", "block/ladder")) : null;
             if (!isValidSprite(ladderSprite)) ladderSprite = resolvePlankSprite(DynamicWoodBlockEntity.DEFAULT_WOOD);
 
             Vector3f from = new Vector3f(0, 0, 15.2f);
@@ -398,8 +397,8 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
     private CachedModelData buildOakModelData() {
         TextureAtlas atlas = getBlockAtlas();
         TextureAtlasSprite particleSprite = (furnitureType == FurnitureType.CRAFTING_TABLE)
-                ? (atlas != null ? atlas.getSprite(ResourceLocation.withDefaultNamespace("block/crafting_table_front")) : null)
-                : (atlas != null ? atlas.getSprite(ResourceLocation.withDefaultNamespace("block/bookshelf")) : null);
+                ? (atlas != null ? atlas.getSprite(new ResourceLocation("minecraft", "block/crafting_table_front")) : null)
+                : (atlas != null ? atlas.getSprite(new ResourceLocation("minecraft", "block/bookshelf")) : null);
         if (!isValidSprite(particleSprite)) {
             particleSprite = resolvePlankSprite(DynamicWoodBlockEntity.DEFAULT_WOOD);
         }
@@ -423,15 +422,15 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         if (atlas == null) return null;
         if (furnitureType == FurnitureType.CRAFTING_TABLE) {
             return switch (dir) {
-                case UP -> resolveAtlasSprite(atlas, ResourceLocation.withDefaultNamespace("block/crafting_table_top"), null);
-                case NORTH, WEST -> resolveAtlasSprite(atlas, ResourceLocation.withDefaultNamespace("block/crafting_table_front"), null);
-                case SOUTH, EAST -> resolveAtlasSprite(atlas, ResourceLocation.withDefaultNamespace("block/crafting_table_side"), null);
-                case DOWN -> resolveAtlasSprite(atlas, ResourceLocation.withDefaultNamespace("block/oak_planks"), null);
+                case UP -> resolveAtlasSprite(atlas, new ResourceLocation("minecraft", "block/crafting_table_top"), null);
+                case NORTH, WEST -> resolveAtlasSprite(atlas, new ResourceLocation("minecraft", "block/crafting_table_front"), null);
+                case SOUTH, EAST -> resolveAtlasSprite(atlas, new ResourceLocation("minecraft", "block/crafting_table_side"), null);
+                case DOWN -> resolveAtlasSprite(atlas, new ResourceLocation("minecraft", "block/oak_planks"), null);
             };
         } else {
             return switch (dir) {
-                case NORTH, SOUTH, EAST, WEST -> resolveAtlasSprite(atlas, ResourceLocation.withDefaultNamespace("block/bookshelf"), null);
-                case UP, DOWN -> resolveAtlasSprite(atlas, ResourceLocation.withDefaultNamespace("block/oak_planks"), null);
+                case NORTH, SOUTH, EAST, WEST -> resolveAtlasSprite(atlas, new ResourceLocation("minecraft", "block/bookshelf"), null);
+                case UP, DOWN -> resolveAtlasSprite(atlas, new ResourceLocation("minecraft", "block/oak_planks"), null);
             };
         }
     }
@@ -451,7 +450,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         if (atlas != null) {
             String path = woodId.getPath();
             if (!path.startsWith("block/")) path = "block/" + path;
-            TextureAtlasSprite sprite = atlas.getSprite(ResourceLocation.fromNamespaceAndPath(woodId.getNamespace(), path));
+            TextureAtlasSprite sprite = atlas.getSprite(new ResourceLocation(woodId.getNamespace(), path));
             if (isValidSprite(sprite)) return sprite;
         }
 
@@ -469,7 +468,7 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         }
 
         if (atlas != null) {
-            TextureAtlasSprite oak = atlas.getSprite(ResourceLocation.withDefaultNamespace("block/oak_planks"));
+            TextureAtlasSprite oak = atlas.getSprite(new ResourceLocation("minecraft", "block/oak_planks"));
             if (isValidSprite(oak)) return oak;
         }
         return Minecraft.getInstance().getModelManager().getMissingModel().getParticleIcon();
@@ -484,14 +483,14 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         if (atlas == null) return null;
         if (furnitureType == FurnitureType.CRAFTING_TABLE) {
             return switch (dir) {
-                case UP -> resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/crafting_table_top_overlay"), ResourceLocation.withDefaultNamespace("block/crafting_table_top"));
-                case NORTH, WEST -> resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/crafting_table_front_overlay"), ResourceLocation.withDefaultNamespace("block/crafting_table_front"));
-                case SOUTH, EAST -> resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/crafting_table_side_overlay"), ResourceLocation.withDefaultNamespace("block/crafting_table_side"));
+                case UP -> resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/crafting_table_top_overlay"), new ResourceLocation("minecraft", "block/crafting_table_top"));
+                case NORTH, WEST -> resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/crafting_table_front_overlay"), new ResourceLocation("minecraft", "block/crafting_table_front"));
+                case SOUTH, EAST -> resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/crafting_table_side_overlay"), new ResourceLocation("minecraft", "block/crafting_table_side"));
                 case DOWN -> null;
             };
         } else if (furnitureType == FurnitureType.BOOKSHELF) {
             return switch (dir) {
-                case NORTH, SOUTH, EAST, WEST -> resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/bookshelf_overlay"), ResourceLocation.withDefaultNamespace("block/bookshelf"));
+                case NORTH, SOUTH, EAST, WEST -> resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/bookshelf_overlay"), new ResourceLocation("minecraft", "block/bookshelf"));
                 case UP, DOWN -> null;
             };
         }
@@ -507,8 +506,6 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         }
         return null;
     }
-
-    // --- BakedModel & FabricBakedModel ---
 
     @Override
     public boolean isVanillaAdapter() {
@@ -557,16 +554,18 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
 
     @Override
     public void emitItemQuads(ItemStack stack, Supplier<RandomSource> randomSupplier, RenderContext context) {
-        ResourceLocation woodId = stack.get(ModDataComponents.WOOD_TYPE);
+        ResourceLocation woodId = ModDataComponents.getWoodType(stack);
         if (woodId == null) woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
 
         boolean honey = false;
-        if (furnitureType == FurnitureType.BEEHIVE) {
-            BlockItemStateProperties stateProps = stack.get(DataComponents.BLOCK_STATE);
-            if (stateProps != null) {
-                Integer honeyVal = stateProps.get(BeehiveBlock.HONEY_LEVEL);
-                if (honeyVal != null && honeyVal >= BeehiveBlock.MAX_HONEY_LEVELS) {
-                    honey = true;
+        if (furnitureType == FurnitureType.BEEHIVE && stack.hasTag()) {
+            CompoundTag blockStateTag = stack.getTag().getCompound("BlockStateTag");
+            if (blockStateTag.contains("honey_level")) {
+                try {
+                    if (Integer.parseInt(blockStateTag.getString("honey_level")) >= BeehiveBlock.MAX_HONEY_LEVELS) {
+                        honey = true;
+                    }
+                } catch (NumberFormatException ignored) {
                 }
             }
         }

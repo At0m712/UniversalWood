@@ -6,7 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 public class DynamicWoodReloadListener implements SimpleSynchronousResourceReloadListener {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "model_cache_reloader");
+    public static final ResourceLocation ID = new ResourceLocation(DynamicWoodMod.MOD_ID, "model_cache_reloader");
 
     @Override
     public ResourceLocation getFabricId() {

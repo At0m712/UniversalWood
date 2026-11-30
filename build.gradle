@@ -32,14 +32,14 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 17
 }
 
 java {
 	withSourcesJar()
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
 }
 
 jar {
@@ -75,7 +75,7 @@ publishing {
 			accessToken = providers.environmentVariable("CURSEFORGE_TOKEN")
 			changelogType = "markdown"
 
-			minecraftVersions.add("1.21.1")
+			minecraftVersions.add("1.20.1")
 
 			client = true
 			server = false
@@ -87,7 +87,7 @@ publishing {
 			projectId = project.modrinth_id
 			accessToken = providers.environmentVariable("MODRINTH_TOKEN")
 
-			minecraftVersions.add("1.21.1")
+			minecraftVersions.add("1.20.1")
 
 			requires("fabric-api")
 		}
