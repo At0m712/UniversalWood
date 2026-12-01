@@ -14,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
@@ -99,34 +98,6 @@ public class DynamicChestBlock extends ChestBlock {
                 .setValue(TYPE, chestType)
                 .setValue(WATERLOGGED, fluidState.getType() == Fluids.WATER)
                 .setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
-    }
-
-    @Override
-    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        if (state.getValue(WATERLOGGED)) {
-            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
-        }
-
-        if (neighborState.is(this) && direction.getAxis().isHorizontal()) {
-            ChestType neighborType = neighborState.getValue(TYPE);
-            if (state.getValue(TYPE) == ChestType.SINGLE
-                    && neighborType != ChestType.SINGLE
-                    && state.getValue(FACING) == neighborState.getValue(FACING)
-                    && getConnectedDirection(neighborState) == direction.getOpposite()) {
-                BlockEntity selfBe = level.getBlockEntity(pos);
-                BlockEntity neighborBe = level.getBlockEntity(neighborPos);
-                if (selfBe instanceof DynamicChestBlockEntity selfChest && neighborBe instanceof DynamicChestBlockEntity neighborChest) {
-                    if (!selfChest.getWoodType().equals(neighborChest.getWoodType())) {
-                        return state;
-                    }
-                }
-                return state.setValue(TYPE, neighborType.getOpposite());
-            }
-        } else if (getConnectedDirection(state) == direction) {
-            return state.setValue(TYPE, ChestType.SINGLE);
-        }
-
-        return state;
     }
 
     @Override
