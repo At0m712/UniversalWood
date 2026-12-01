@@ -9,14 +9,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -100,34 +98,6 @@ public class DynamicChestBlock extends ChestBlock {
                 .setValue(TYPE, chestType)
                 .setValue(WATERLOGGED, fluidState.getType() == Fluids.WATER)
                 .setValue(DynamicWoodProperties.FIREPROOF, DynamicWoodMod.isFireproofWood(woodId));
-    }
-
-    @Override
-    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos, Direction direction, BlockPos neighborPos, BlockState neighborState, RandomSource random) {
-        if (state.getValue(WATERLOGGED)) {
-            ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
-        }
-
-        if (chestCanConnectTo(neighborState) && direction.getAxis().isHorizontal()) {
-            ChestType neighborType = neighborState.getValue(TYPE);
-            if (state.getValue(TYPE) == ChestType.SINGLE
-                    && neighborType != ChestType.SINGLE
-                    && state.getValue(FACING) == neighborState.getValue(FACING)
-                    && getConnectedDirection(neighborState) == direction.getOpposite()) {
-                BlockEntity selfBe = level.getBlockEntity(pos);
-                BlockEntity neighborBe = level.getBlockEntity(neighborPos);
-                if (selfBe instanceof DynamicChestBlockEntity selfChest && neighborBe instanceof DynamicChestBlockEntity neighborChest) {
-                    if (!selfChest.getWoodType().equals(neighborChest.getWoodType())) {
-                        return state;
-                    }
-                }
-                return state.setValue(TYPE, neighborType.getOpposite());
-            }
-        } else if (getConnectedDirection(state) == direction) {
-            return state.setValue(TYPE, ChestType.SINGLE);
-        }
-
-        return state;
     }
 
     @Override
