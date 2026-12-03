@@ -7,7 +7,8 @@
   "mixins": [
     "BeeMixin",
     "BlockBehaviourBlockStateBaseMixin",
-    "FireBlockMixin"
+    "FireBlockMixin",
+    "IngredientMixin"
   ],
   "injectors": {
     "defaultRequire": 1
