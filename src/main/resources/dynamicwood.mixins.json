@@ -6,7 +6,9 @@
     "BeeMixin",
     "BlockBehaviourBlockStateBaseMixin",
     "FireBlockMixin",
-    "IngredientMixin"
+    "IngredientMixin",
+    "PoiTypeMixin",
+    "PoiTypesMixin"
   ],
   "client": [
     "MovingBlockRenderStateMixin"
