@@ -69,10 +69,15 @@ public class DynamicBookshelfBlock extends Block implements EntityBlock {
         boolean hasSilkTouch = tool != null && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.SILK_TOUCH, tool) > 0;
         if (hasSilkTouch) {
             BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
-            ItemStack stack = new ItemStack(this);
+            ResourceLocation woodId = null;
             if (be instanceof DynamicWoodBlockEntity dynamicBe) {
-                ModDataComponents.setWoodType(stack, dynamicBe.getWoodType());
+                woodId = dynamicBe.getWoodType();
             }
+            if (DynamicWoodMod.isOak(woodId)) {
+                return List.of(new ItemStack(Items.BOOKSHELF));
+            }
+            ItemStack stack = new ItemStack(this);
+            ModDataComponents.setWoodType(stack, woodId);
             return List.of(stack);
         }
 
@@ -81,10 +86,15 @@ public class DynamicBookshelfBlock extends Block implements EntityBlock {
 
     @Override
     public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
-        ItemStack stack = super.getCloneItemStack(level, pos, state);
+        ResourceLocation woodId = null;
         if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
-            ModDataComponents.setWoodType(stack, be.getWoodType());
+            woodId = be.getWoodType();
         }
+        if (DynamicWoodMod.isOak(woodId)) {
+            return new ItemStack(Items.BOOKSHELF);
+        }
+        ItemStack stack = super.getCloneItemStack(level, pos, state);
+        ModDataComponents.setWoodType(stack, woodId);
         return stack;
     }
 }

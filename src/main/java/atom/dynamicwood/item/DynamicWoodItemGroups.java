@@ -30,7 +30,7 @@ public final class DynamicWoodItemGroups {
                     .title(Component.translatable("itemGroup.dynamicwood.dynamic_wood_tab"))
                     .icon(() -> {
                         ItemStack icon = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
-                        ModDataComponents.setWoodType(icon, new ResourceLocation("minecraft", "oak_planks"));
+                        ModDataComponents.setWoodType(icon, new ResourceLocation("minecraft", "spruce_planks"));
                         return icon;
                     })
                     .displayItems((parameters, output) -> {
@@ -59,15 +59,15 @@ public final class DynamicWoodItemGroups {
                         }
 
                         for (ResourceLocation woodId : plankIds) {
-                            ItemStack craftingTable = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
-                            ModDataComponents.setWoodType(craftingTable, woodId);
-                            output.accept(craftingTable);
-
-                            ItemStack bookshelf = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
-                            ModDataComponents.setWoodType(bookshelf, woodId);
-                            output.accept(bookshelf);
-
                             if (!DynamicWoodMod.isOak(woodId)) {
+                                ItemStack craftingTable = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
+                                ModDataComponents.setWoodType(craftingTable, woodId);
+                                output.accept(craftingTable);
+
+                                ItemStack bookshelf = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
+                                ModDataComponents.setWoodType(bookshelf, woodId);
+                                output.accept(bookshelf);
+
                                 ItemStack ladder = new ItemStack(DynamicWoodMod.LADDER_ITEM);
                                 ModDataComponents.setWoodType(ladder, woodId);
                                 output.accept(ladder);
@@ -79,6 +79,12 @@ public final class DynamicWoodItemGroups {
                                 ItemStack beehive = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
                                 ModDataComponents.setWoodType(beehive, woodId);
                                 output.accept(beehive);
+                            }
+
+                            if (!DynamicWoodMod.isSpruce(woodId)) {
+                                ItemStack barrel = new ItemStack(DynamicWoodMod.BARREL_ITEM);
+                                ModDataComponents.setWoodType(barrel, woodId);
+                                output.accept(barrel);
                             }
                         }
                     })

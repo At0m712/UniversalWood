@@ -27,6 +27,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     public static final TagKey<Item> C_STICKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "sticks"));
     public static final TagKey<Item> C_WOOD_STICKS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wood_sticks"));
     public static final TagKey<Item> C_HONEYCOMBS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "honeycombs"));
+    public static final TagKey<Item> C_WOODEN_SLABS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wooden_slabs"));
 
     public DynamicWoodCraftingRecipe(ResourceLocation id, CraftingBookCategory category) {
         super(id, category);
@@ -56,13 +57,31 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         return stack.is(Items.HONEYCOMB) || stack.is(C_HONEYCOMBS);
     }
 
+    public static boolean isWoodenSlab(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        return stack.is(ItemTags.WOODEN_SLABS) || stack.is(C_WOODEN_SLABS);
+    }
+
+    private static boolean slabMatchesPlank(ResourceLocation plankId, ResourceLocation slabId) {
+        if (!plankId.getNamespace().equals(slabId.getNamespace())) {
+            return false;
+        }
+        String plankPath = plankId.getPath();
+        if (plankPath.endsWith("_planks")) {
+            String prefix = plankPath.substring(0, plankPath.length() - "_planks".length());
+            return slabId.getPath().equals(prefix + "_slab");
+        }
+        return false;
+    }
+
     @Override
     public boolean matches(CraftingContainer input, Level level) {
         return matchesCraftingTable(input)
                 || matchesBookshelf(input)
                 || matchesLadder(input)
                 || matchesChest(input)
-                || matchesBeehive(input);
+                || matchesBeehive(input)
+                || matchesBarrel(input);
     }
 
     @Override
@@ -80,8 +99,11 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 }
 
                 if (homogeneous) {
-                    ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+                    if (DynamicWoodMod.isOak(woodId)) {
+                        return new ItemStack(Items.CRAFTING_TABLE);
+                    }
+                    ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
                     ModDataComponents.setWoodType(result, woodId);
                     return result;
                 } else {
@@ -103,8 +125,11 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 }
 
                 if (homogeneous) {
-                    ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
                     ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+                    if (DynamicWoodMod.isOak(woodId)) {
+                        return new ItemStack(Items.BOOKSHELF);
+                    }
+                    ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
                     ModDataComponents.setWoodType(result, woodId);
                     return result;
                 } else {
@@ -123,6 +148,10 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
         if (matchesBeehive(input)) {
             return assembleBeehive(input);
+        }
+
+        if (matchesBarrel(input)) {
+            return assembleBarrel(input);
         }
 
         return ItemStack.EMPTY;
@@ -475,6 +504,78 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             return result;
         }
         return new ItemStack(Items.BEEHIVE);
+    }
+
+    private boolean matchesBarrel(CraftingContainer input) {
+        if (input.getWidth() < 3 || input.getHeight() < 3) return false;
+
+        int nonAirCount = 0;
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                ItemStack stack = input.getItem(y * input.getWidth() + x);
+                if (!stack.isEmpty()) {
+                    nonAirCount++;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        if (nonAirCount != 8) return false;
+        if (maxX - minX != 2 || maxY - minY != 2) return false;
+        if (!input.getItem((minY + 1) * input.getWidth() + (minX + 1)).isEmpty()) return false;
+
+        for (int y = minY; y <= maxY; y++) {
+            if (!isPlank(input.getItem(y * input.getWidth() + minX))) return false;
+            if (!isPlank(input.getItem(y * input.getWidth() + (minX + 2)))) return false;
+        }
+        return isWoodenSlab(input.getItem(minY * input.getWidth() + (minX + 1)))
+                && isWoodenSlab(input.getItem((minY + 2) * input.getWidth() + (minX + 1)));
+    }
+
+    private ItemStack assembleBarrel(CraftingContainer input) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        for (int y = 0; y < input.getHeight(); y++) {
+            for (int x = 0; x < input.getWidth(); x++) {
+                if (!input.getItem(y * input.getWidth() + x).isEmpty()) {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                }
+            }
+        }
+
+        Item firstPlank = input.getItem(minY * input.getWidth() + minX).getItem();
+        boolean homogeneous = true;
+        for (int y = minY; y <= minY + 2; y++) {
+            if (!input.getItem(y * input.getWidth() + minX).is(firstPlank)
+                    || !input.getItem(y * input.getWidth() + (minX + 2)).is(firstPlank)) {
+                homogeneous = false;
+                break;
+            }
+        }
+
+        ItemStack topSlab = input.getItem(minY * input.getWidth() + (minX + 1));
+        ItemStack bottomSlab = input.getItem((minY + 2) * input.getWidth() + (minX + 1));
+        if (homogeneous && topSlab.is(bottomSlab.getItem())) {
+            ResourceLocation woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
+            ResourceLocation slabId = BuiltInRegistries.ITEM.getKey(topSlab.getItem());
+            if (slabMatchesPlank(woodId, slabId)) {
+                if (DynamicWoodMod.isSpruce(woodId)) {
+                    return new ItemStack(Items.BARREL);
+                }
+                ItemStack result = new ItemStack(DynamicWoodMod.BARREL_ITEM);
+                ModDataComponents.setWoodType(result, woodId);
+                return result;
+            }
+        }
+
+        return new ItemStack(Items.BARREL);
     }
 
     @Override

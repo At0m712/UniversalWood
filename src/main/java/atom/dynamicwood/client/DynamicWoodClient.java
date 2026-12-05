@@ -43,6 +43,24 @@ public class DynamicWoodClient implements ClientModInitializer {
     );
     public static final DynamicWoodModel BEEHIVE_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BEEHIVE, Direction.NORTH, false);
 
+    public static final Map<Direction, DynamicWoodModel> BARREL_BLOCK_MODELS = Map.of(
+            Direction.UP, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false),
+            Direction.DOWN, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.DOWN, false),
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.NORTH, false),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.EAST, false),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.SOUTH, false),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.WEST, false)
+    );
+    public static final Map<Direction, DynamicWoodModel> BARREL_OPEN_BLOCK_MODELS = Map.of(
+            Direction.UP, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, true),
+            Direction.DOWN, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.DOWN, true),
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.NORTH, true),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.EAST, true),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.SOUTH, true),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.WEST, true)
+    );
+    public static final DynamicWoodModel BARREL_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false);
+
     @Override
     public void onInitializeClient() {
         DynamicWoodMod.LOGGER.info("[UniversalWood] Initializing client renderer and model loading plugins...");
@@ -70,7 +88,7 @@ public class DynamicWoodClient implements ClientModInitializer {
                 }
             }
             return WoodColorResolver.getTintArgb(woodId);
-        }, DynamicWoodMod.BEEHIVE);
+        }, DynamicWoodMod.BEEHIVE, DynamicWoodMod.BARREL);
 
         ModelLoadingPlugin.register(pluginContext -> {
             pluginContext.modifyModelAfterBake().register((model, context) -> {
@@ -107,6 +125,17 @@ public class DynamicWoodClient implements ClientModInitializer {
                                     ? BEEHIVE_HONEY_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL)
                                     : BEEHIVE_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL);
                         }
+                        if ("barrel".equals(path)) {
+                            if (isItem) {
+                                BARREL_ITEM_MODEL.setTransformsFrom(model);
+                                return BARREL_ITEM_MODEL;
+                            }
+                            Direction facing = parseFacing(variant);
+                            boolean open = variant.contains("open=true");
+                            return open
+                                    ? BARREL_OPEN_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL)
+                                    : BARREL_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL);
+                        }
                     }
                 }
                 return model;
@@ -119,6 +148,8 @@ public class DynamicWoodClient implements ClientModInitializer {
     }
 
     private static Direction parseFacing(String variant) {
+        if (variant.contains("facing=up")) return Direction.UP;
+        if (variant.contains("facing=down")) return Direction.DOWN;
         if (variant.contains("facing=east")) return Direction.EAST;
         if (variant.contains("facing=south")) return Direction.SOUTH;
         if (variant.contains("facing=west")) return Direction.WEST;
