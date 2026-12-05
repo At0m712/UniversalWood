@@ -1,10 +1,12 @@
 package atom.dynamicwood;
 
+import atom.dynamicwood.block.DynamicBarrelBlock;
 import atom.dynamicwood.block.DynamicBeehiveBlock;
 import atom.dynamicwood.block.DynamicBookshelfBlock;
 import atom.dynamicwood.block.DynamicChestBlock;
 import atom.dynamicwood.block.DynamicCraftingTableBlock;
 import atom.dynamicwood.block.DynamicLadderBlock;
+import atom.dynamicwood.block.entity.DynamicBarrelBlockEntity;
 import atom.dynamicwood.block.entity.DynamicBeehiveBlockEntity;
 import atom.dynamicwood.block.entity.DynamicChestBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
@@ -64,6 +66,12 @@ public class DynamicWoodMod implements ModInitializer {
             new DynamicBeehiveBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BEEHIVE))
     );
 
+    public static final DynamicBarrelBlock BARREL = Registry.register(
+            BuiltInRegistries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "barrel"),
+            new DynamicBarrelBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL))
+    );
+
     public static final DynamicWoodBlockItem CRAFTING_TABLE_ITEM = Registry.register(
             BuiltInRegistries.ITEM,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "crafting_table"),
@@ -94,6 +102,12 @@ public class DynamicWoodMod implements ModInitializer {
             new DynamicWoodBlockItem(BEEHIVE, new Item.Properties())
     );
 
+    public static final DynamicWoodBlockItem BARREL_ITEM = Registry.register(
+            BuiltInRegistries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "barrel"),
+            new DynamicWoodBlockItem(BARREL, new Item.Properties())
+    );
+
     public static final BlockEntityType<DynamicWoodBlockEntity> WOOD_BLOCK_ENTITY_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_wood"),
@@ -111,6 +125,23 @@ public class DynamicWoodMod implements ModInitializer {
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_beehive"),
             FabricBlockEntityTypeBuilder.create(DynamicBeehiveBlockEntity::new, BEEHIVE).build()
     );
+
+    public static final BlockEntityType<DynamicBarrelBlockEntity> BARREL_BLOCK_ENTITY_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_barrel"),
+            FabricBlockEntityTypeBuilder.create(DynamicBarrelBlockEntity::new, BARREL).build()
+    );
+
+    public static boolean isSpruce(@Nullable ResourceLocation woodId) {
+        if (woodId == null) {
+            return false;
+        }
+        String path = woodId.getPath();
+        if (path.startsWith("block/")) {
+            path = path.substring(6);
+        }
+        return woodId.getNamespace().equals("minecraft") && path.equals("spruce_planks");
+    }
 
     public static boolean isOak(@Nullable ResourceLocation woodId) {
         if (woodId == null) {
