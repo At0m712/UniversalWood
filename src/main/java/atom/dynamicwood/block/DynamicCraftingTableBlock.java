@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -104,19 +105,29 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
-        ItemStack stack = new ItemStack(this);
+        ResourceLocation woodId = null;
         if (be instanceof DynamicWoodBlockEntity dynamicBe) {
-            stack.set(ModDataComponents.getWoodType(), dynamicBe.getWoodType());
+            woodId = dynamicBe.getWoodType();
         }
+        if (DynamicWoodMod.isOak(woodId)) {
+            return List.of(new ItemStack(Items.CRAFTING_TABLE));
+        }
+        ItemStack stack = new ItemStack(this);
+        stack.set(ModDataComponents.getWoodType(), woodId);
         return List.of(stack);
     }
 
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
-        ItemStack stack = super.getCloneItemStack(level, pos, state);
+        ResourceLocation woodId = null;
         if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
-            stack.set(ModDataComponents.getWoodType(), be.getWoodType());
+            woodId = be.getWoodType();
         }
+        if (DynamicWoodMod.isOak(woodId)) {
+            return new ItemStack(Items.CRAFTING_TABLE);
+        }
+        ItemStack stack = super.getCloneItemStack(level, pos, state);
+        stack.set(ModDataComponents.getWoodType(), woodId);
         return stack;
     }
 

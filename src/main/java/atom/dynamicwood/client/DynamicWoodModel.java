@@ -30,6 +30,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -56,7 +57,8 @@ public class DynamicWoodModel implements IDynamicBakedModel {
         CRAFTING_TABLE,
         BOOKSHELF,
         LADDER,
-        BEEHIVE
+        BEEHIVE,
+        BARREL
     }
 
     public record ModelCacheKey(ResourceLocation woodId, Direction facing, boolean honey) {
@@ -118,7 +120,8 @@ public class DynamicWoodModel implements IDynamicBakedModel {
                     }
                 }
             }
-            CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, Direction.NORTH, honey));
+            Direction itemFacing = (furnitureType == FurnitureType.BARREL) ? Direction.UP : Direction.NORTH;
+            CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, itemFacing, honey));
             return new ItemBakedModel(data.itemQuads(), data.particleSprite(), getTransforms(), useAmbientOcclusion());
         }
     };
@@ -161,6 +164,7 @@ public class DynamicWoodModel implements IDynamicBakedModel {
         return switch (furnitureType) {
             case LADDER -> buildLadderModelData(key.woodId(), key.facing());
             case BEEHIVE -> buildBeehiveModelData(key.woodId(), key.facing(), key.honey());
+            case BARREL -> buildBarrelModelData(key.woodId(), key.facing(), key.honey());
             default -> buildCubeModelData(key.woodId());
         };
     }
@@ -174,8 +178,94 @@ public class DynamicWoodModel implements IDynamicBakedModel {
     }
 
     private BakedQuad bakeQuad(Vector3f from, Vector3f to, float[] uvs, TextureAtlasSprite sprite, Direction dir, ModelState state, int tintIndex) {
-        BlockElementFace face = new BlockElementFace(dir, tintIndex, "", new BlockFaceUV(uvs, 0));
+        return bakeQuad(from, to, uvs, 0, sprite, dir, state, tintIndex);
+    }
+
+    private BakedQuad bakeQuad(Vector3f from, Vector3f to, float[] uvs, int uvRotation, TextureAtlasSprite sprite, Direction dir, ModelState state, int tintIndex) {
+        BlockElementFace face = new BlockElementFace(dir, tintIndex, "", new BlockFaceUV(uvs, uvRotation));
         return FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, state, null, true);
+    }
+
+    private CachedModelData buildBarrelModelData(ResourceLocation woodId, Direction facing, boolean open) {
+        TextureAtlas atlas = getBlockAtlas();
+        TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
+
+        TextureAtlasSprite sideBase = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/barrel_side_base"), ResourceLocation.withDefaultNamespace("block/barrel_side")) : null;
+        TextureAtlasSprite sideOverlay = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/barrel_side_overlay"), null) : null;
+        TextureAtlasSprite bottomBase = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/barrel_bottom_base"), ResourceLocation.withDefaultNamespace("block/barrel_bottom")) : null;
+        TextureAtlasSprite topBase = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, open ? "block/barrel_top_open_base" : "block/barrel_top_base"), ResourceLocation.withDefaultNamespace(open ? "block/barrel_top_open" : "block/barrel_top")) : null;
+        TextureAtlasSprite topOverlay = (atlas != null) ? resolveAtlasSprite(atlas, ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, open ? "block/barrel_top_open_overlay" : "block/barrel_top_overlay"), null) : null;
+
+        if (!isValidSprite(sideBase)) sideBase = plankSprite;
+        if (!isValidSprite(bottomBase)) bottomBase = plankSprite;
+        if (!isValidSprite(topBase)) topBase = plankSprite;
+
+        Map<Direction, List<BakedQuad>> solidCulled = emptyCulledMap();
+        Map<Direction, List<BakedQuad>> cutoutCulled = emptyCulledMap();
+        List<BakedQuad> allQuads = new ArrayList<>();
+        float[] fullUvs = new float[]{0, 0, 16, 16};
+        ModelState state = BlockModelRotation.X0_Y0;
+        Direction safeFacing = (facing != null) ? facing : Direction.UP;
+
+        for (Direction dir : Direction.values()) {
+            TextureAtlasSprite baseSprite;
+            TextureAtlasSprite overlaySprite = null;
+            int rot = 0;
+
+            if (dir == safeFacing) {
+                baseSprite = topBase;
+                overlaySprite = topOverlay;
+            } else if (dir == safeFacing.getOpposite()) {
+                baseSprite = bottomBase;
+            } else {
+                baseSprite = sideBase;
+                overlaySprite = sideOverlay;
+                rot = getBarrelSideRotation(safeFacing, dir);
+            }
+
+            BakedQuad baseQ = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, rot, baseSprite, dir, state, 0);
+            solidCulled.get(dir).add(baseQ);
+            allQuads.add(baseQ);
+
+            if (isValidSprite(overlaySprite)) {
+                BakedQuad overlayQ = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, rot, overlaySprite, dir, state, -1);
+                cutoutCulled.get(dir).add(overlayQ);
+                allQuads.add(overlayQ);
+            }
+        }
+
+        return new CachedModelData(solidCulled, cutoutCulled, List.of(), allQuads, plankSprite);
+    }
+
+    private static int getBarrelSideRotation(Direction facing, Direction face) {
+        return switch (facing) {
+            case UP -> 0;
+            case DOWN -> 180;
+            case NORTH -> switch (face) {
+                case EAST -> 270;
+                case WEST -> 90;
+                default -> 0;
+            };
+            case SOUTH -> switch (face) {
+                case EAST -> 90;
+                case WEST -> 270;
+                default -> 180;
+            };
+            case EAST -> switch (face) {
+                case NORTH -> 90;
+                case SOUTH -> 270;
+                case UP -> 90;
+                case DOWN -> 270;
+                default -> 0;
+            };
+            case WEST -> switch (face) {
+                case NORTH -> 270;
+                case SOUTH -> 90;
+                case UP -> 270;
+                case DOWN -> 90;
+                default -> 0;
+            };
+        };
     }
 
     private CachedModelData buildBeehiveModelData(ResourceLocation woodId, Direction facing, boolean honey) {
@@ -205,16 +295,7 @@ public class DynamicWoodModel implements IDynamicBakedModel {
                 solidCulled.get(dir).add(q);
                 allQuads.add(q);
             } else {
-                Vector3f baseFrom = new Vector3f(0, 0, 0);
-                Vector3f baseTo = new Vector3f(16, 16, 16);
-                switch (dir) {
-                    case NORTH -> baseFrom.z = EPSILON;
-                    case SOUTH -> baseTo.z = 16.0f - EPSILON;
-                    case WEST -> baseFrom.x = EPSILON;
-                    case EAST -> baseTo.x = 16.0f - EPSILON;
-                    default -> {}
-                }
-                BakedQuad baseQ = bakeQuad(baseFrom, baseTo, fullUvs, baseSprite, dir, state, 0);
+                BakedQuad baseQ = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, baseSprite, dir, state, 0);
                 solidCulled.get(dir).add(baseQ);
                 allQuads.add(baseQ);
 
@@ -351,17 +432,7 @@ public class DynamicWoodModel implements IDynamicBakedModel {
                 solidCulled.get(dir).add(q);
                 allQuads.add(q);
             } else {
-                Vector3f baseFrom = new Vector3f(0, 0, 0);
-                Vector3f baseTo = new Vector3f(16, 16, 16);
-                switch (dir) {
-                    case UP -> baseTo.y = 16.0f - EPSILON;
-                    case DOWN -> baseFrom.y = EPSILON;
-                    case NORTH -> baseFrom.z = EPSILON;
-                    case SOUTH -> baseTo.z = 16.0f - EPSILON;
-                    case WEST -> baseFrom.x = EPSILON;
-                    case EAST -> baseTo.x = 16.0f - EPSILON;
-                }
-                BakedQuad baseQ = bakeQuad(baseFrom, baseTo, fullUvs, plankSprite, dir, state, -1);
+                BakedQuad baseQ = bakeQuad(new Vector3f(0, 0, 0), new Vector3f(16, 16, 16), fullUvs, plankSprite, dir, state, -1);
                 solidCulled.get(dir).add(baseQ);
                 allQuads.add(baseQ);
 
@@ -509,6 +580,9 @@ public class DynamicWoodModel implements IDynamicBakedModel {
         } else if (furnitureType == FurnitureType.BEEHIVE && state != null) {
             if (state.hasProperty(BeehiveBlock.FACING)) facing = state.getValue(BeehiveBlock.FACING);
             if (state.hasProperty(BeehiveBlock.HONEY_LEVEL)) honey = state.getValue(BeehiveBlock.HONEY_LEVEL) >= BeehiveBlock.MAX_HONEY_LEVELS;
+        } else if (furnitureType == FurnitureType.BARREL && state != null) {
+            if (state.hasProperty(BarrelBlock.FACING)) facing = state.getValue(BarrelBlock.FACING);
+            if (state.hasProperty(BarrelBlock.OPEN)) honey = state.getValue(BarrelBlock.OPEN);
         }
 
         CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, facing, honey));

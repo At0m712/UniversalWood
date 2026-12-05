@@ -1,1 +1,1 @@
-double chest and beehives fix
+Add recipe compat, add barrels and fix conflict with other mods

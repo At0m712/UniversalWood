@@ -1,10 +1,12 @@
 package atom.dynamicwood;
 
+import atom.dynamicwood.block.DynamicBarrelBlock;
 import atom.dynamicwood.block.DynamicBeehiveBlock;
 import atom.dynamicwood.block.DynamicBookshelfBlock;
 import atom.dynamicwood.block.DynamicChestBlock;
 import atom.dynamicwood.block.DynamicCraftingTableBlock;
 import atom.dynamicwood.block.DynamicLadderBlock;
+import atom.dynamicwood.block.entity.DynamicBarrelBlockEntity;
 import atom.dynamicwood.block.entity.DynamicBeehiveBlockEntity;
 import atom.dynamicwood.block.entity.DynamicChestBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
@@ -71,6 +73,11 @@ public class DynamicWoodMod {
             () -> new DynamicBeehiveBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BEEHIVE))
     );
 
+    public static final DeferredBlock<DynamicBarrelBlock> BARREL = BLOCKS.register(
+            "barrel",
+            () -> new DynamicBarrelBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL))
+    );
+
     public static final DeferredItem<DynamicWoodBlockItem> CRAFTING_TABLE_ITEM = ITEMS.register(
             "crafting_table",
             () -> new DynamicWoodBlockItem(CRAFTING_TABLE.get(), new Item.Properties())
@@ -96,6 +103,11 @@ public class DynamicWoodMod {
             () -> new DynamicWoodBlockItem(BEEHIVE.get(), new Item.Properties())
     );
 
+    public static final DeferredItem<DynamicWoodBlockItem> BARREL_ITEM = ITEMS.register(
+            "barrel",
+            () -> new DynamicWoodBlockItem(BARREL.get(), new Item.Properties())
+    );
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DynamicWoodBlockEntity>> WOOD_BLOCK_ENTITY_TYPE =
             BLOCK_ENTITY_TYPES.register("dynamic_wood", () ->
                     BlockEntityType.Builder.of(DynamicWoodBlockEntity::new,
@@ -108,6 +120,21 @@ public class DynamicWoodMod {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DynamicBeehiveBlockEntity>> BEEHIVE_BLOCK_ENTITY_TYPE =
             BLOCK_ENTITY_TYPES.register("dynamic_beehive", () ->
                     BlockEntityType.Builder.of(DynamicBeehiveBlockEntity::new, BEEHIVE.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DynamicBarrelBlockEntity>> BARREL_BLOCK_ENTITY_TYPE =
+            BLOCK_ENTITY_TYPES.register("dynamic_barrel", () ->
+                    BlockEntityType.Builder.of(DynamicBarrelBlockEntity::new, BARREL.get()).build(null));
+
+    public static boolean isSpruce(@Nullable ResourceLocation woodId) {
+        if (woodId == null) {
+            return false;
+        }
+        String path = woodId.getPath();
+        if (path.startsWith("block/")) {
+            path = path.substring(6);
+        }
+        return woodId.getNamespace().equals("minecraft") && path.equals("spruce_planks");
+    }
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<DynamicWoodCraftingRecipe>> DYNAMIC_CRAFTING_SERIALIZER =
             RECIPE_SERIALIZERS.register("dynamic_crafting", () -> new SimpleCraftingRecipeSerializer<>(DynamicWoodCraftingRecipe::new));
