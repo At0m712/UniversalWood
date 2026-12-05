@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -48,6 +49,24 @@ public class DynamicWoodClient implements ClientModInitializer {
     );
     public static final DynamicWoodModel BEEHIVE_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BEEHIVE, Direction.NORTH, false);
 
+    public static final Map<Direction, DynamicWoodModel> BARREL_BLOCK_MODELS = Map.of(
+            Direction.UP, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false),
+            Direction.DOWN, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.DOWN, false),
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.NORTH, false),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.EAST, false),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.SOUTH, false),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.WEST, false)
+    );
+    public static final Map<Direction, DynamicWoodModel> BARREL_OPEN_BLOCK_MODELS = Map.of(
+            Direction.UP, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, true),
+            Direction.DOWN, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.DOWN, true),
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.NORTH, true),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.EAST, true),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.SOUTH, true),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.WEST, true)
+    );
+    public static final DynamicWoodModel BARREL_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false);
+
     public static final DynamicChestItemModel CHEST_ITEM_MODEL = new DynamicChestItemModel();
 
     @Override
@@ -78,7 +97,7 @@ public class DynamicWoodClient implements ClientModInitializer {
                 }
                 return WoodColorResolver.getTintArgb(woodId);
             }
-        }), DynamicWoodMod.BEEHIVE);
+        }), DynamicWoodMod.BEEHIVE, DynamicWoodMod.BARREL);
 
         ModelLoadingPlugin.register(pluginContext -> {
             pluginContext.modifyBlockModelAfterBake().register((model, context) -> {
@@ -100,6 +119,13 @@ public class DynamicWoodClient implements ClientModInitializer {
                         return honey
                                 ? BEEHIVE_HONEY_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL)
                                 : BEEHIVE_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL);
+                    }
+                    if (state.is(DynamicWoodMod.BARREL)) {
+                        Direction facing = state.hasProperty(BarrelBlock.FACING) ? state.getValue(BarrelBlock.FACING) : Direction.UP;
+                        boolean open = state.hasProperty(BarrelBlock.OPEN) && state.getValue(BarrelBlock.OPEN);
+                        return open
+                                ? BARREL_OPEN_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL)
+                                : BARREL_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL);
                     }
                 }
                 return model;
@@ -132,6 +158,16 @@ public class DynamicWoodClient implements ClientModInitializer {
                             m.setItemPropertiesFrom(model);
                         }
                         return BEEHIVE_ITEM_MODEL;
+                    }
+                    if (id.equals(Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "barrel"))) {
+                        BARREL_ITEM_MODEL.setItemPropertiesFrom(model);
+                        for (DynamicWoodModel m : BARREL_BLOCK_MODELS.values()) {
+                            m.setItemPropertiesFrom(model);
+                        }
+                        for (DynamicWoodModel m : BARREL_OPEN_BLOCK_MODELS.values()) {
+                            m.setItemPropertiesFrom(model);
+                        }
+                        return BARREL_ITEM_MODEL;
                     }
                     if (id.equals(Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "chest"))) {
                         return CHEST_ITEM_MODEL;

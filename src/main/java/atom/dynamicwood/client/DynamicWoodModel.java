@@ -52,6 +52,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -79,7 +80,8 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
         CRAFTING_TABLE,
         BOOKSHELF,
         LADDER,
-        BEEHIVE
+        BEEHIVE,
+        BARREL
     }
 
     public record ModelCacheKey(Identifier woodId, Direction facing, boolean honey) {
@@ -222,9 +224,137 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
             return buildLadderModelData(key.woodId(), key.facing());
         } else if (furnitureType == FurnitureType.BEEHIVE) {
             return buildBeehiveModelData(key.woodId(), key.facing(), key.honey());
+        } else if (furnitureType == FurnitureType.BARREL) {
+            return buildBarrelModelData(key.woodId(), key.facing(), key.honey());
         } else {
             return buildCubeModelData(key.woodId());
         }
+    }
+
+    private CachedModelData buildBarrelModelData(Identifier woodId, Direction facing, boolean open) {
+        TextureAtlas atlas = getBlockAtlas();
+        TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
+        Material.Baked particleMat = new Material.Baked(plankSprite, false);
+
+        TextureAtlasSprite sideBase = (atlas != null)
+                ? resolveAtlasSprite(atlas,
+                        Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/barrel_side_base"),
+                        Identifier.fromNamespaceAndPath("minecraft", "block/barrel_side"))
+                : null;
+        TextureAtlasSprite sideOverlay = (atlas != null)
+                ? resolveAtlasSprite(atlas,
+                        Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/barrel_side_overlay"),
+                        null)
+                : null;
+        TextureAtlasSprite bottomBase = (atlas != null)
+                ? resolveAtlasSprite(atlas,
+                        Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "block/barrel_bottom_base"),
+                        Identifier.fromNamespaceAndPath("minecraft", "block/barrel_bottom"))
+                : null;
+        TextureAtlasSprite topBase = (atlas != null)
+                ? resolveAtlasSprite(atlas,
+                        Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, open ? "block/barrel_top_open_base" : "block/barrel_top_base"),
+                        Identifier.fromNamespaceAndPath("minecraft", open ? "block/barrel_top_open" : "block/barrel_top"))
+                : null;
+        TextureAtlasSprite topOverlay = (atlas != null)
+                ? resolveAtlasSprite(atlas,
+                        Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, open ? "block/barrel_top_open_overlay" : "block/barrel_top_overlay"),
+                        null)
+                : null;
+
+        if (!isValidSprite(sideBase)) sideBase = plankSprite;
+        if (!isValidSprite(bottomBase)) bottomBase = plankSprite;
+        if (!isValidSprite(topBase)) topBase = plankSprite;
+
+        Map<Direction, List<BakedQuad>> culledQuads = new EnumMap<>(Direction.class);
+        for (Direction d : Direction.values()) {
+            culledQuads.put(d, new ArrayList<>());
+        }
+        List<BakedQuad> unculledQuads = new ArrayList<>();
+        List<BakedQuad> allQuads = new ArrayList<>();
+
+        ModelBaker.Interner interner = new ModelBaker.Interner() {
+            @Override
+            public Vector3fc vector(Vector3fc v) {
+                return v;
+            }
+
+            @Override
+            public BakedQuad.MaterialInfo materialInfo(BakedQuad.MaterialInfo m) {
+                return m;
+            }
+        };
+
+        CuboidFace.UVs fullUvs = new CuboidFace.UVs(0, 0, 16, 16);
+        ModelState modelState = BlockModelRotation.IDENTITY;
+        Direction safeFacing = (facing != null) ? facing : Direction.UP;
+
+        for (Direction dir : Direction.values()) {
+            TextureAtlasSprite baseSprite;
+            TextureAtlasSprite overlaySprite = null;
+            Quadrant rot = Quadrant.R0;
+
+            if (dir == safeFacing) {
+                baseSprite = topBase;
+                overlaySprite = topOverlay;
+            } else if (dir == safeFacing.getOpposite()) {
+                baseSprite = bottomBase;
+            } else {
+                baseSprite = sideBase;
+                overlaySprite = sideOverlay;
+                rot = getBarrelSideRotation(safeFacing, dir);
+            }
+
+            Vector3f from = new Vector3f(0, 0, 0);
+            Vector3f to = new Vector3f(16, 16, 16);
+
+            BakedQuad.MaterialInfo baseMatInfo = createMaterialInfo(baseSprite, ChunkSectionLayer.SOLID, 0);
+            BakedQuad baseQuad = FaceBakery.bakeQuad(interner, from, to, fullUvs, rot, baseMatInfo, dir, modelState, null);
+            culledQuads.get(dir).add(baseQuad);
+            allQuads.add(baseQuad);
+
+            if (isValidSprite(overlaySprite)) {
+                BakedQuad.MaterialInfo overlayMatInfo = createMaterialInfo(overlaySprite, ChunkSectionLayer.CUTOUT, -1);
+                BakedQuad overlayQuad = FaceBakery.bakeQuad(interner, from, to, fullUvs, rot, overlayMatInfo, dir, modelState, null);
+                culledQuads.get(dir).add(overlayQuad);
+                allQuads.add(overlayQuad);
+            }
+        }
+
+        BlockStateModelPart part = new DynamicBlockStateModelPart(culledQuads, unculledQuads, particleMat);
+        Supplier<Vector3fc[]> extents = Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(allQuads));
+        return new CachedModelData(null, allQuads, part, particleMat, extents);
+    }
+
+    private static Quadrant getBarrelSideRotation(Direction facing, Direction face) {
+        return switch (facing) {
+            case UP -> Quadrant.R0;
+            case DOWN -> Quadrant.R180;
+            case NORTH -> switch (face) {
+                case EAST -> Quadrant.R270;
+                case WEST -> Quadrant.R90;
+                default -> Quadrant.R0;
+            };
+            case SOUTH -> switch (face) {
+                case EAST -> Quadrant.R90;
+                case WEST -> Quadrant.R270;
+                default -> Quadrant.R180;
+            };
+            case EAST -> switch (face) {
+                case NORTH -> Quadrant.R90;
+                case SOUTH -> Quadrant.R270;
+                case UP -> Quadrant.R90;
+                case DOWN -> Quadrant.R270;
+                default -> Quadrant.R0;
+            };
+            case WEST -> switch (face) {
+                case NORTH -> Quadrant.R270;
+                case SOUTH -> Quadrant.R90;
+                case UP -> Quadrant.R270;
+                case DOWN -> Quadrant.R90;
+                default -> Quadrant.R0;
+            };
+        };
     }
 
     private CachedModelData buildBeehiveModelData(Identifier woodId, Direction facing, boolean honey) {
@@ -295,38 +425,16 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
                 Vector3f from = new Vector3f(0, 0, 0);
                 Vector3f to = new Vector3f(16, 16, 16);
 
-                BakedQuad.MaterialInfo matInfo = new BakedQuad.MaterialInfo(
-                        baseSprite,
-                        ChunkSectionLayer.SOLID,
-                        Sheets.cutoutBlockItemSheet(),
-                        0,
-                        true,
-                        0
-                );
+                BakedQuad.MaterialInfo matInfo = createMaterialInfo(baseSprite, ChunkSectionLayer.SOLID, 0);
 
                 BakedQuad quad = FaceBakery.bakeQuad(interner, from, to, fullUvs, rot, matInfo, dir, modelState, null);
                 culledQuads.get(dir).add(quad);
                 allQuads.add(quad);
             } else {
+                // Layer 1: Tinted beehive front base (full 0..16 cube, no EPSILON X-ray gap)
                 Vector3f baseFrom = new Vector3f(0, 0, 0);
                 Vector3f baseTo = new Vector3f(16, 16, 16);
-                switch (dir) {
-                    case NORTH -> baseFrom.z = EPSILON;
-                    case SOUTH -> baseTo.z = 16.0f - EPSILON;
-                    case WEST -> baseFrom.x = EPSILON;
-                    case EAST -> baseTo.x = 16.0f - EPSILON;
-                    default -> {}
-                }
-
-                // Layer 1: Tinted beehive front base
-                BakedQuad.MaterialInfo baseMatInfo = new BakedQuad.MaterialInfo(
-                        baseSprite,
-                        ChunkSectionLayer.SOLID,
-                        Sheets.cutoutBlockItemSheet(),
-                        0,
-                        true,
-                        0
-                );
+                BakedQuad.MaterialInfo baseMatInfo = createMaterialInfo(baseSprite, ChunkSectionLayer.SOLID, 0);
                 BakedQuad baseQuad = FaceBakery.bakeQuad(interner, baseFrom, baseTo, fullUvs, rot, baseMatInfo, dir, modelState, null);
                 culledQuads.get(dir).add(baseQuad);
                 allQuads.add(baseQuad);
@@ -334,14 +442,7 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
                 // Layer 2: Untinted golden honey overlay
                 Vector3f overlayFrom = new Vector3f(0, 0, 0);
                 Vector3f overlayTo = new Vector3f(16, 16, 16);
-                BakedQuad.MaterialInfo overlayMatInfo = new BakedQuad.MaterialInfo(
-                        honeyOverlaySprite,
-                        ChunkSectionLayer.CUTOUT,
-                        Sheets.cutoutBlockItemSheet(),
-                        -1,
-                        true,
-                        0
-                );
+                BakedQuad.MaterialInfo overlayMatInfo = createMaterialInfo(honeyOverlaySprite, ChunkSectionLayer.CUTOUT, -1);
                 BakedQuad overlayQuad = FaceBakery.bakeQuad(interner, overlayFrom, overlayTo, fullUvs, rot, overlayMatInfo, dir, modelState, null);
                 culledQuads.get(dir).add(overlayQuad);
                 allQuads.add(overlayQuad);
@@ -387,6 +488,21 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
         };
     }
 
+    private static BakedQuad.MaterialInfo createMaterialInfo(TextureAtlasSprite sprite, ChunkSectionLayer layer) {
+        return createMaterialInfo(sprite, layer, -1);
+    }
+
+    private static BakedQuad.MaterialInfo createMaterialInfo(TextureAtlasSprite sprite, ChunkSectionLayer layer, int tintIndex) {
+        return new BakedQuad.MaterialInfo(
+                sprite,
+                layer,
+                Sheets.cutoutBlockItemSheet(),
+                tintIndex,
+                true,
+                0
+        );
+    }
+
     private CachedModelData buildLadderModelData(Identifier woodId, Direction facing) {
         ModelBaker.Interner interner = new ModelBaker.Interner() {
             @Override
@@ -418,14 +534,7 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
             }
             Material.Baked particleMat = new Material.Baked(ladderSprite, false);
 
-            BakedQuad.MaterialInfo matInfo = new BakedQuad.MaterialInfo(
-                    ladderSprite,
-                    ChunkSectionLayer.CUTOUT,
-                    Sheets.cutoutBlockItemSheet(),
-                    -1,
-                    true,
-                    0
-            );
+            BakedQuad.MaterialInfo matInfo = createMaterialInfo(ladderSprite, ChunkSectionLayer.CUTOUT);
 
             Vector3f from = new Vector3f(0, 0, 15.2f);
             Vector3f to = new Vector3f(16, 16, 15.2f);
@@ -451,14 +560,7 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
         TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
         Material.Baked particleMat = new Material.Baked(plankSprite, false);
 
-        BakedQuad.MaterialInfo matInfo = new BakedQuad.MaterialInfo(
-                plankSprite,
-                ChunkSectionLayer.CUTOUT,
-                Sheets.cutoutBlockItemSheet(),
-                -1,
-                true,
-                0
-        );
+        BakedQuad.MaterialInfo matInfo = createMaterialInfo(plankSprite, ChunkSectionLayer.CUTOUT);
 
         // 1. Left Vertical Rail (x in [2, 4], y in [0, 16])
         Vector3f railLeftFrom = new Vector3f(2, 0, 15.2f);
@@ -681,14 +783,7 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
                 Vector3f from = new Vector3f(0, 0, 0);
                 Vector3f to = new Vector3f(16, 16, 16);
 
-                BakedQuad.MaterialInfo matInfo = new BakedQuad.MaterialInfo(
-                        plankSprite,
-                        ChunkSectionLayer.SOLID,
-                        Sheets.cutoutBlockItemSheet(),
-                        -1,
-                        true,
-                        0
-                );
+                BakedQuad.MaterialInfo matInfo = createMaterialInfo(plankSprite, ChunkSectionLayer.SOLID);
 
                 BakedQuad quad = FaceBakery.bakeQuad(
                         interner,
@@ -705,27 +800,12 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
                 culledQuads.get(dir).add(quad);
                 allQuads.add(quad);
             } else {
+                // Layer 1: Background Wood Plank (Solid) - exact 0..16 cube so edges never have X-ray gaps;
+                // Layer 2 (Cutout) shares identical vertices and renders cleanly over Solid with GL_LEQUAL.
                 Vector3f baseFrom = new Vector3f(0, 0, 0);
                 Vector3f baseTo = new Vector3f(16, 16, 16);
 
-                switch (dir) {
-                    case UP -> baseTo.y = 16.0f - EPSILON;
-                    case DOWN -> baseFrom.y = EPSILON;
-                    case NORTH -> baseFrom.z = EPSILON;
-                    case SOUTH -> baseTo.z = 16.0f - EPSILON;
-                    case WEST -> baseFrom.x = EPSILON;
-                    case EAST -> baseTo.x = 16.0f - EPSILON;
-                }
-
-                // Layer 1: Background Wood Plank (Solid)
-                BakedQuad.MaterialInfo baseMatInfo = new BakedQuad.MaterialInfo(
-                        plankSprite,
-                        ChunkSectionLayer.SOLID,
-                        Sheets.cutoutBlockItemSheet(),
-                        -1,
-                        true,
-                        0
-                );
+                BakedQuad.MaterialInfo baseMatInfo = createMaterialInfo(plankSprite, ChunkSectionLayer.SOLID);
 
                 BakedQuad baseQuad = FaceBakery.bakeQuad(
                         interner,
@@ -746,14 +826,7 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
                 Vector3f overlayFrom = new Vector3f(0, 0, 0);
                 Vector3f overlayTo = new Vector3f(16, 16, 16);
 
-                BakedQuad.MaterialInfo overlayMatInfo = new BakedQuad.MaterialInfo(
-                        overlaySprite,
-                        ChunkSectionLayer.CUTOUT,
-                        Sheets.cutoutBlockItemSheet(),
-                        -1,
-                        true,
-                        0
-                );
+                BakedQuad.MaterialInfo overlayMatInfo = createMaterialInfo(overlaySprite, ChunkSectionLayer.CUTOUT);
 
                 BakedQuad overlayQuad = FaceBakery.bakeQuad(
                         interner,
@@ -837,14 +910,7 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
             Vector3f from = new Vector3f(0, 0, 0);
             Vector3f to = new Vector3f(16, 16, 16);
 
-            BakedQuad.MaterialInfo matInfo = new BakedQuad.MaterialInfo(
-                    faceSprite,
-                    ChunkSectionLayer.SOLID,
-                    Sheets.cutoutBlockItemSheet(),
-                    -1,
-                    true,
-                    0
-            );
+            BakedQuad.MaterialInfo matInfo = createMaterialInfo(faceSprite, ChunkSectionLayer.SOLID);
 
             BakedQuad quad = FaceBakery.bakeQuad(
                     interner,
@@ -1089,13 +1155,45 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
             if (state.hasProperty(BeehiveBlock.HONEY_LEVEL)) {
                 honey = state.getValue(BeehiveBlock.HONEY_LEVEL) >= BeehiveBlock.MAX_HONEY_LEVELS;
             }
+        } else if (furnitureType == FurnitureType.BARREL && state != null) {
+            if (state.hasProperty(BarrelBlock.FACING)) {
+                facing = state.getValue(BarrelBlock.FACING);
+            }
+            if (state.hasProperty(BarrelBlock.OPEN)) {
+                honey = state.getValue(BarrelBlock.OPEN);
+            }
         }
 
         CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, facing, honey));
-        if (data.mesh() != null) {
-            data.mesh().outputTo(emitter);
+        if (furnitureType == FurnitureType.BEEHIVE || furnitureType == FurnitureType.BARREL) {
+            int tintArgb = WoodColorResolver.getTintArgb(woodId);
+            emitTintedPartQuads(data.part(), emitter, cullTest, tintArgb);
         } else {
             VanillaBlockModelPartEncoder.emitQuads(data.part(), emitter, cullTest);
+        }
+    }
+
+    private static void emitTintedPartQuads(BlockStateModelPart part, QuadEmitter emitter, Predicate<@Nullable Direction> cullTest, int tintArgb) {
+        for (Direction dir : Direction.values()) {
+            if (!cullTest.test(dir)) {
+                for (BakedQuad q : part.getQuads(dir)) {
+                    emitter.fromBakedQuad(q);
+                    emitter.cullFace(dir);
+                    if (q.materialInfo().tintIndex() == 0) {
+                        emitter.color(tintArgb, tintArgb, tintArgb, tintArgb);
+                        emitter.tintIndex(-1);
+                    }
+                    emitter.emit();
+                }
+            }
+        }
+        for (BakedQuad q : part.getQuads(null)) {
+            emitter.fromBakedQuad(q);
+            if (q.materialInfo().tintIndex() == 0) {
+                emitter.color(tintArgb, tintArgb, tintArgb, tintArgb);
+                emitter.tintIndex(-1);
+            }
+            emitter.emit();
         }
     }
 
@@ -1125,11 +1223,12 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
             renderState.appendModelIdentityElement(Boolean.TRUE);
         }
 
-        CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, Direction.NORTH, honey));
+        Direction itemFacing = (furnitureType == FurnitureType.BARREL) ? Direction.UP : Direction.NORTH;
+        CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, itemFacing, honey));
 
         ItemStackRenderState.LayerRenderState layer = renderState.newLayer();
 
-        if (furnitureType == FurnitureType.BEEHIVE) {
+        if (furnitureType == FurnitureType.BEEHIVE || furnitureType == FurnitureType.BARREL) {
             layer.tintLayers().add(WoodColorResolver.getTintArgb(woodId));
         }
 
@@ -1215,7 +1314,7 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
         @Override
         public void emitQuads(QuadEmitter emitter, Predicate<@Nullable Direction> cullTest) {
             for (Direction dir : Direction.values()) {
-                if (cullTest.test(dir)) {
+                if (!cullTest.test(dir)) {
                     List<BakedQuad> quads = culledQuads.get(dir);
                     if (quads != null) {
                         for (BakedQuad q : quads) {
