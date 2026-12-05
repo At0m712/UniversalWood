@@ -47,6 +47,24 @@ public class DynamicWoodClient {
     );
     public static final DynamicWoodModel BEEHIVE_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BEEHIVE, Direction.NORTH, false);
 
+    public static final Map<Direction, DynamicWoodModel> BARREL_BLOCK_MODELS = Map.of(
+            Direction.UP, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false),
+            Direction.DOWN, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.DOWN, false),
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.NORTH, false),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.EAST, false),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.SOUTH, false),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.WEST, false)
+    );
+    public static final Map<Direction, DynamicWoodModel> BARREL_OPEN_BLOCK_MODELS = Map.of(
+            Direction.UP, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, true),
+            Direction.DOWN, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.DOWN, true),
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.NORTH, true),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.EAST, true),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.SOUTH, true),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.WEST, true)
+    );
+    public static final DynamicWoodModel BARREL_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false);
+
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE.get(), DynamicChestRenderer::new);
@@ -64,7 +82,7 @@ public class DynamicWoodClient {
                 }
             }
             return WoodColorResolver.getTintArgb(woodId);
-        }, DynamicWoodMod.BEEHIVE.get());
+        }, DynamicWoodMod.BEEHIVE.get(), DynamicWoodMod.BARREL.get());
     }
 
     @SubscribeEvent
@@ -73,7 +91,7 @@ public class DynamicWoodClient {
             if (tintIndex != 0) return -1;
             ResourceLocation woodId = ModDataComponents.getWoodType(stack);
             return WoodColorResolver.getTintArgb(woodId != null ? woodId : DynamicWoodBlockEntity.DEFAULT_WOOD);
-        }, DynamicWoodMod.BEEHIVE_ITEM.get());
+        }, DynamicWoodMod.BEEHIVE_ITEM.get(), DynamicWoodMod.BARREL_ITEM.get());
     }
 
     @SubscribeEvent
@@ -110,6 +128,17 @@ public class DynamicWoodClient {
                                 ? BEEHIVE_HONEY_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL)
                                 : BEEHIVE_BLOCK_MODELS.getOrDefault(facing, BEEHIVE_ITEM_MODEL));
                     }
+                } else if ("barrel".equals(path)) {
+                    if (isItem) {
+                        BARREL_ITEM_MODEL.setTransformsFrom(entry.getValue());
+                        entry.setValue(BARREL_ITEM_MODEL);
+                    } else {
+                        Direction facing = parseFacing(variant);
+                        boolean open = variant.contains("open=true");
+                        entry.setValue(open
+                                ? BARREL_OPEN_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL)
+                                : BARREL_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL));
+                    }
                 }
             }
         }
@@ -125,6 +154,8 @@ public class DynamicWoodClient {
     }
 
     private static Direction parseFacing(String variant) {
+        if (variant.contains("facing=up")) return Direction.UP;
+        if (variant.contains("facing=down")) return Direction.DOWN;
         if (variant.contains("facing=east")) return Direction.EAST;
         if (variant.contains("facing=south")) return Direction.SOUTH;
         if (variant.contains("facing=west")) return Direction.WEST;

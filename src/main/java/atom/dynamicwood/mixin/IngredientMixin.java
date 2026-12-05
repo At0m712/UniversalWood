@@ -41,6 +41,9 @@ public abstract class IngredientMixin {
         if (DynamicWoodMod.BEEHIVE_ITEM.isPresent() && item == DynamicWoodMod.BEEHIVE_ITEM.get()) {
             return Items.BEEHIVE;
         }
+        if (DynamicWoodMod.BARREL_ITEM.isPresent() && item == DynamicWoodMod.BARREL_ITEM.get()) {
+            return Items.BARREL;
+        }
         return null;
     }
 }

@@ -8,7 +8,9 @@
     "BeeMixin",
     "BlockBehaviourBlockStateBaseMixin",
     "FireBlockMixin",
-    "IngredientMixin"
+    "IngredientMixin",
+    "PoiTypeMixin",
+    "PoiTypesMixin"
   ],
   "injectors": {
     "defaultRequire": 1
