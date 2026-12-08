@@ -10,13 +10,16 @@ import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.client.renderer.blockentity.LecternRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BeehiveBlock;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -67,6 +70,27 @@ public class DynamicWoodClient implements ClientModInitializer {
     );
     public static final DynamicWoodModel BARREL_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false);
 
+    public static final Map<Integer, DynamicWoodModel> COMPOSTER_BLOCK_MODELS = Map.of(
+            0, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 0),
+            1, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 1),
+            2, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 2),
+            3, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 3),
+            4, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 4),
+            5, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 5),
+            6, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 6),
+            7, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 7),
+            8, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 8)
+    );
+    public static final DynamicWoodModel COMPOSTER_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 0);
+
+    public static final Map<Direction, DynamicWoodModel> LECTERN_BLOCK_MODELS = Map.of(
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.NORTH, 0),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.EAST, 0),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.SOUTH, 0),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.WEST, 0)
+    );
+    public static final DynamicWoodModel LECTERN_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.NORTH, 0);
+
     public static final DynamicChestItemModel CHEST_ITEM_MODEL = new DynamicChestItemModel();
 
     @Override
@@ -74,6 +98,7 @@ public class DynamicWoodClient implements ClientModInitializer {
         DynamicWoodMod.LOGGER.info("[UniversalWood] Initializing client renderer and model loading plugins...");
 
         BlockEntityRenderers.register(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, DynamicChestRenderer::new);
+        BlockEntityRenderers.register(DynamicWoodMod.LECTERN_BLOCK_ENTITY_TYPE, LecternRenderer::new);
 
         BlockColorRegistry.register(List.of(new BlockTintSource() {
             @Override
@@ -97,7 +122,7 @@ public class DynamicWoodClient implements ClientModInitializer {
                 }
                 return WoodColorResolver.getTintArgb(woodId);
             }
-        }), DynamicWoodMod.BEEHIVE, DynamicWoodMod.BARREL);
+        }), DynamicWoodMod.BEEHIVE, DynamicWoodMod.BARREL, DynamicWoodMod.COMPOSTER, DynamicWoodMod.LECTERN);
 
         ModelLoadingPlugin.register(pluginContext -> {
             pluginContext.modifyBlockModelAfterBake().register((model, context) -> {
@@ -126,6 +151,14 @@ public class DynamicWoodClient implements ClientModInitializer {
                         return open
                                 ? BARREL_OPEN_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL)
                                 : BARREL_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL);
+                    }
+                    if (state.is(DynamicWoodMod.COMPOSTER)) {
+                        int level = state.hasProperty(ComposterBlock.LEVEL) ? state.getValue(ComposterBlock.LEVEL) : 0;
+                        return COMPOSTER_BLOCK_MODELS.getOrDefault(level, COMPOSTER_ITEM_MODEL);
+                    }
+                    if (state.is(DynamicWoodMod.LECTERN)) {
+                        Direction facing = state.hasProperty(LecternBlock.FACING) ? state.getValue(LecternBlock.FACING) : Direction.NORTH;
+                        return LECTERN_BLOCK_MODELS.getOrDefault(facing, LECTERN_ITEM_MODEL);
                     }
                 }
                 return model;
@@ -168,6 +201,20 @@ public class DynamicWoodClient implements ClientModInitializer {
                             m.setItemPropertiesFrom(model);
                         }
                         return BARREL_ITEM_MODEL;
+                    }
+                    if (id.equals(Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "composter"))) {
+                        COMPOSTER_ITEM_MODEL.setItemPropertiesFrom(model);
+                        for (DynamicWoodModel m : COMPOSTER_BLOCK_MODELS.values()) {
+                            m.setItemPropertiesFrom(model);
+                        }
+                        return COMPOSTER_ITEM_MODEL;
+                    }
+                    if (id.equals(Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "lectern"))) {
+                        LECTERN_ITEM_MODEL.setItemPropertiesFrom(model);
+                        for (DynamicWoodModel m : LECTERN_BLOCK_MODELS.values()) {
+                            m.setItemPropertiesFrom(model);
+                        }
+                        return LECTERN_ITEM_MODEL;
                     }
                     if (id.equals(Identifier.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "chest"))) {
                         return CHEST_ITEM_MODEL;

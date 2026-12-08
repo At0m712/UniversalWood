@@ -2,6 +2,7 @@ package atom.dynamicwood.recipe;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.component.ModDataComponents;
+import atom.dynamicwood.config.DynamicWoodConfig;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -29,6 +30,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     public static final TagKey<Item> C_WOOD_STICKS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "wood_sticks"));
     public static final TagKey<Item> C_HONEYCOMBS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "honeycombs"));
     public static final TagKey<Item> C_WOODEN_SLABS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "wooden_slabs"));
+    public static final TagKey<Item> C_BOOKSHELVES = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "bookshelves"));
 
     public static final RecipeSerializer<DynamicWoodCraftingRecipe> SERIALIZER = new RecipeSerializer<>(
             MapCodec.unit(DynamicWoodCraftingRecipe::new),
@@ -87,6 +89,23 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         return false;
     }
 
+    public static boolean isBookshelf(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        return stack.is(Items.BOOKSHELF) || stack.is(DynamicWoodMod.BOOKSHELF_ITEM) || stack.is(C_BOOKSHELVES);
+    }
+
+    private static @Nullable Identifier slabToPlankId(Identifier slabId) {
+        String path = slabId.getPath();
+        if (path.endsWith("_slab")) {
+            String prefix = path.substring(0, path.length() - "_slab".length());
+            Identifier planksId = Identifier.fromNamespaceAndPath(slabId.getNamespace(), prefix + "_planks");
+            if (BuiltInRegistries.ITEM.containsKey(planksId)) {
+                return planksId;
+            }
+        }
+        return null;
+    }
+
     @Override
     public boolean matches(CraftingInput input, Level level) {
         return matchesCraftingTable(input)
@@ -94,7 +113,9 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 || matchesLadder(input)
                 || matchesChest(input)
                 || matchesBeehive(input)
-                || matchesBarrel(input);
+                || matchesBarrel(input)
+                || matchesComposter(input)
+                || matchesLectern(input);
     }
 
     @Override
@@ -113,7 +134,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
                 if (homogeneous) {
                     Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                    if (isOak(woodId)) {
+                    if (isOak(woodId) || !DynamicWoodConfig.isBlockEnabled("crafting_table") || DynamicWoodConfig.isPlankBlacklisted(woodId)) {
                         return new ItemStack(Items.CRAFTING_TABLE);
                     }
                     ItemStack result = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
@@ -139,7 +160,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
                 if (homogeneous) {
                     Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                    if (isOak(woodId)) {
+                    if (isOak(woodId) || !DynamicWoodConfig.isBlockEnabled("bookshelf") || DynamicWoodConfig.isPlankBlacklisted(woodId)) {
                         return new ItemStack(Items.BOOKSHELF);
                     }
                     ItemStack result = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
@@ -165,6 +186,14 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
         if (matchesBarrel(input)) {
             return assembleBarrel(input);
+        }
+
+        if (matchesComposter(input)) {
+            return assembleComposter(input);
+        }
+
+        if (matchesLectern(input)) {
+            return assembleLectern(input);
         }
 
         return ItemStack.EMPTY;
@@ -363,7 +392,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
             if (homogeneous) {
                 Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-                if (isOak(woodId)) {
+                if (isOak(woodId) || !DynamicWoodConfig.isBlockEnabled("ladder") || DynamicWoodConfig.isPlankBlacklisted(woodId)) {
                     return new ItemStack(Items.LADDER, 8);
                 }
                 ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 8);
@@ -380,7 +409,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 && isStick(botLeft) && isStick(botRight)) {
 
             Identifier woodId = BuiltInRegistries.ITEM.getKey(midCenter.getItem());
-            if (isOak(woodId)) {
+            if (isOak(woodId) || !DynamicWoodConfig.isBlockEnabled("ladder") || DynamicWoodConfig.isPlankBlacklisted(woodId)) {
                 return new ItemStack(Items.LADDER, 4);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.LADDER_ITEM, 4);
@@ -450,7 +479,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         }
         if (homogeneous) {
             Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-            if (isOak(woodId)) {
+            if (isOak(woodId) || !DynamicWoodConfig.isBlockEnabled("chest") || DynamicWoodConfig.isPlankBlacklisted(woodId)) {
                 return new ItemStack(Items.CHEST);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.CHEST_ITEM);
@@ -510,7 +539,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         }
         if (homogeneous) {
             Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
-            if (isOak(woodId)) {
+            if (isOak(woodId) || !DynamicWoodConfig.isBlockEnabled("beehive") || DynamicWoodConfig.isPlankBlacklisted(woodId)) {
                 return new ItemStack(Items.BEEHIVE);
             }
             ItemStack result = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
@@ -579,7 +608,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             Identifier woodId = BuiltInRegistries.ITEM.getKey(firstPlank);
             Identifier slabId = BuiltInRegistries.ITEM.getKey(topSlab.getItem());
             if (slabMatchesPlank(woodId, slabId)) {
-                if (DynamicWoodMod.isSpruce(woodId)) {
+                if (DynamicWoodMod.isSpruce(woodId) || !DynamicWoodConfig.isBlockEnabled("barrel") || DynamicWoodConfig.isPlankBlacklisted(woodId)) {
                     return new ItemStack(Items.BARREL);
                 }
                 ItemStack result = new ItemStack(DynamicWoodMod.BARREL_ITEM);
@@ -589,6 +618,142 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         }
 
         return new ItemStack(Items.BARREL);
+    }
+
+    private boolean matchesComposter(CraftingInput input) {
+        if (input.width() < 3 || input.height() < 3) return false;
+
+        int nonAirCount = 0;
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+
+        for (int y = 0; y < input.height(); y++) {
+            for (int x = 0; x < input.width(); x++) {
+                ItemStack stack = input.getItem(x, y);
+                if (!stack.isEmpty()) {
+                    nonAirCount++;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        if (nonAirCount != 7) return false;
+        if (maxX - minX != 2 || maxY - minY != 2) return false;
+        if (!input.getItem(minX + 1, minY).isEmpty()) return false;
+        if (!input.getItem(minX + 1, minY + 1).isEmpty()) return false;
+
+        return isWoodenSlab(input.getItem(minX, minY))
+                && isWoodenSlab(input.getItem(minX + 2, minY))
+                && isWoodenSlab(input.getItem(minX, minY + 1))
+                && isWoodenSlab(input.getItem(minX + 2, minY + 1))
+                && isWoodenSlab(input.getItem(minX, minY + 2))
+                && isWoodenSlab(input.getItem(minX + 1, minY + 2))
+                && isWoodenSlab(input.getItem(minX + 2, minY + 2));
+    }
+
+    private ItemStack assembleComposter(CraftingInput input) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        for (int y = 0; y < input.height(); y++) {
+            for (int x = 0; x < input.width(); x++) {
+                if (!input.getItem(x, y).isEmpty()) {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                }
+            }
+        }
+
+        Item firstSlab = input.getItem(minX, minY).getItem();
+        boolean homogeneous = input.getItem(minX + 2, minY).is(firstSlab)
+                && input.getItem(minX, minY + 1).is(firstSlab)
+                && input.getItem(minX + 2, minY + 1).is(firstSlab)
+                && input.getItem(minX, minY + 2).is(firstSlab)
+                && input.getItem(minX + 1, minY + 2).is(firstSlab)
+                && input.getItem(minX + 2, minY + 2).is(firstSlab);
+
+        if (homogeneous) {
+            Identifier slabId = BuiltInRegistries.ITEM.getKey(firstSlab);
+            Identifier woodId = slabToPlankId(slabId);
+            if (woodId != null && !DynamicWoodMod.isSpruce(woodId)
+                    && DynamicWoodConfig.isBlockEnabled("composter")
+                    && !DynamicWoodConfig.isPlankBlacklisted(woodId)) {
+                ItemStack result = new ItemStack(DynamicWoodMod.COMPOSTER_ITEM);
+                result.set(ModDataComponents.WOOD_TYPE, woodId);
+                return result;
+            }
+        }
+
+        return new ItemStack(Items.COMPOSTER);
+    }
+
+    private boolean matchesLectern(CraftingInput input) {
+        if (input.width() < 3 || input.height() < 3) return false;
+
+        int nonAirCount = 0;
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
+
+        for (int y = 0; y < input.height(); y++) {
+            for (int x = 0; x < input.width(); x++) {
+                ItemStack stack = input.getItem(x, y);
+                if (!stack.isEmpty()) {
+                    nonAirCount++;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        if (nonAirCount != 5) return false;
+        if (maxX - minX != 2 || maxY - minY != 2) return false;
+
+        return isWoodenSlab(input.getItem(minX, minY))
+                && isWoodenSlab(input.getItem(minX + 1, minY))
+                && isWoodenSlab(input.getItem(minX + 2, minY))
+                && isBookshelf(input.getItem(minX + 1, minY + 1))
+                && isWoodenSlab(input.getItem(minX + 1, minY + 2));
+    }
+
+    private ItemStack assembleLectern(CraftingInput input) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        for (int y = 0; y < input.height(); y++) {
+            for (int x = 0; x < input.width(); x++) {
+                if (!input.getItem(x, y).isEmpty()) {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                }
+            }
+        }
+
+        Item firstSlab = input.getItem(minX, minY).getItem();
+        boolean homogeneous = input.getItem(minX + 1, minY).is(firstSlab)
+                && input.getItem(minX + 2, minY).is(firstSlab)
+                && input.getItem(minX + 1, minY + 2).is(firstSlab);
+
+        if (homogeneous) {
+            Identifier slabId = BuiltInRegistries.ITEM.getKey(firstSlab);
+            Identifier woodId = slabToPlankId(slabId);
+            if (woodId != null && !isOak(woodId)
+                    && DynamicWoodConfig.isBlockEnabled("lectern")
+                    && !DynamicWoodConfig.isPlankBlacklisted(woodId)) {
+                ItemStack bookshelf = input.getItem(minX + 1, minY + 1);
+                boolean bookshelfCompatible = !bookshelf.is(DynamicWoodMod.BOOKSHELF_ITEM)
+                        || woodId.equals(bookshelf.get(ModDataComponents.WOOD_TYPE));
+                if (bookshelfCompatible) {
+                    ItemStack result = new ItemStack(DynamicWoodMod.LECTERN_ITEM);
+                    result.set(ModDataComponents.WOOD_TYPE, woodId);
+                    return result;
+                }
+            }
+        }
+
+        return new ItemStack(Items.LECTERN);
     }
 
     @Override
