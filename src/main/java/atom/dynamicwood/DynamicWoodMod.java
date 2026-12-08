@@ -4,13 +4,17 @@ import atom.dynamicwood.block.DynamicBarrelBlock;
 import atom.dynamicwood.block.DynamicBeehiveBlock;
 import atom.dynamicwood.block.DynamicBookshelfBlock;
 import atom.dynamicwood.block.DynamicChestBlock;
+import atom.dynamicwood.block.DynamicComposterBlock;
 import atom.dynamicwood.block.DynamicCraftingTableBlock;
 import atom.dynamicwood.block.DynamicLadderBlock;
+import atom.dynamicwood.block.DynamicLecternBlock;
 import atom.dynamicwood.block.entity.DynamicBarrelBlockEntity;
 import atom.dynamicwood.block.entity.DynamicBeehiveBlockEntity;
 import atom.dynamicwood.block.entity.DynamicChestBlockEntity;
+import atom.dynamicwood.block.entity.DynamicLecternBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.component.ModDataComponents;
+import atom.dynamicwood.config.DynamicWoodConfig;
 import atom.dynamicwood.item.DynamicWoodBlockItem;
 import atom.dynamicwood.item.DynamicWoodItemGroups;
 import atom.dynamicwood.recipe.DynamicWoodCraftingRecipe;
@@ -72,6 +76,18 @@ public class DynamicWoodMod implements ModInitializer {
             new DynamicBarrelBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL))
     );
 
+    public static final DynamicComposterBlock COMPOSTER = Registry.register(
+            BuiltInRegistries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "composter"),
+            new DynamicComposterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COMPOSTER))
+    );
+
+    public static final DynamicLecternBlock LECTERN = Registry.register(
+            BuiltInRegistries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "lectern"),
+            new DynamicLecternBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN))
+    );
+
     public static final DynamicWoodBlockItem CRAFTING_TABLE_ITEM = Registry.register(
             BuiltInRegistries.ITEM,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "crafting_table"),
@@ -108,10 +124,22 @@ public class DynamicWoodMod implements ModInitializer {
             new DynamicWoodBlockItem(BARREL, new Item.Properties())
     );
 
+    public static final DynamicWoodBlockItem COMPOSTER_ITEM = Registry.register(
+            BuiltInRegistries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "composter"),
+            new DynamicWoodBlockItem(COMPOSTER, new Item.Properties())
+    );
+
+    public static final DynamicWoodBlockItem LECTERN_ITEM = Registry.register(
+            BuiltInRegistries.ITEM,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "lectern"),
+            new DynamicWoodBlockItem(LECTERN, new Item.Properties())
+    );
+
     public static final BlockEntityType<DynamicWoodBlockEntity> WOOD_BLOCK_ENTITY_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_wood"),
-            FabricBlockEntityTypeBuilder.create(DynamicWoodBlockEntity::new, CRAFTING_TABLE, BOOKSHELF, LADDER).build()
+            FabricBlockEntityTypeBuilder.create(DynamicWoodBlockEntity::new, CRAFTING_TABLE, BOOKSHELF, LADDER, COMPOSTER).build()
     );
 
     public static final BlockEntityType<DynamicChestBlockEntity> CHEST_BLOCK_ENTITY_TYPE = Registry.register(
@@ -130,6 +158,12 @@ public class DynamicWoodMod implements ModInitializer {
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_barrel"),
             FabricBlockEntityTypeBuilder.create(DynamicBarrelBlockEntity::new, BARREL).build()
+    );
+
+    public static final BlockEntityType<DynamicLecternBlockEntity> LECTERN_BLOCK_ENTITY_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_lectern"),
+            FabricBlockEntityTypeBuilder.create(DynamicLecternBlockEntity::new, LECTERN).build()
     );
 
     public static boolean isSpruce(@Nullable ResourceLocation woodId) {
@@ -179,6 +213,7 @@ public class DynamicWoodMod implements ModInitializer {
     @Override
     public void onInitialize() {
         LOGGER.info("[UniversalWood] Initializing common components and registrations...");
+        DynamicWoodConfig.load();
         ModDataComponents.initialize();
         DynamicWoodItemGroups.initialize();
 
@@ -192,6 +227,8 @@ public class DynamicWoodMod implements ModInitializer {
         FlammableBlockRegistry.getDefaultInstance().add(BOOKSHELF, 30, 20);
         FlammableBlockRegistry.getDefaultInstance().add(LADDER, 15, 60);
         FlammableBlockRegistry.getDefaultInstance().add(BEEHIVE, 5, 20);
+        FlammableBlockRegistry.getDefaultInstance().add(COMPOSTER, 5, 20);
+        FlammableBlockRegistry.getDefaultInstance().add(LECTERN, 30, 20);
 
         PointOfInterestHelper.register(ResourceLocation.fromNamespaceAndPath(MOD_ID, "beehive"), 0, 1, BEEHIVE);
 
