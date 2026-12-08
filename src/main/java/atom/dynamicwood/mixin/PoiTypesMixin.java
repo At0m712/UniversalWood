@@ -20,12 +20,18 @@ public abstract class PoiTypesMixin {
     private static void dynamicwood$barrelForState(BlockState state, CallbackInfoReturnable<Optional<Holder<PoiType>>> cir) {
         if (DynamicWoodMod.BARREL.isBound() && state.is(DynamicWoodMod.BARREL.get())) {
             cir.setReturnValue(BuiltInRegistries.POINT_OF_INTEREST_TYPE.getHolder(PoiTypes.FISHERMAN).map(holder -> holder));
+        } else if (DynamicWoodMod.COMPOSTER.isBound() && state.is(DynamicWoodMod.COMPOSTER.get())) {
+            cir.setReturnValue(BuiltInRegistries.POINT_OF_INTEREST_TYPE.getHolder(PoiTypes.FARMER).map(holder -> holder));
+        } else if (DynamicWoodMod.LECTERN.isBound() && state.is(DynamicWoodMod.LECTERN.get())) {
+            cir.setReturnValue(BuiltInRegistries.POINT_OF_INTEREST_TYPE.getHolder(PoiTypes.LIBRARIAN).map(holder -> holder));
         }
     }
 
     @Inject(method = "hasPoi", at = @At("HEAD"), cancellable = true)
     private static void dynamicwood$barrelHasPoi(BlockState state, CallbackInfoReturnable<Boolean> cir) {
-        if (DynamicWoodMod.BARREL.isBound() && state.is(DynamicWoodMod.BARREL.get())) {
+        if ((DynamicWoodMod.BARREL.isBound() && state.is(DynamicWoodMod.BARREL.get()))
+                || (DynamicWoodMod.COMPOSTER.isBound() && state.is(DynamicWoodMod.COMPOSTER.get()))
+                || (DynamicWoodMod.LECTERN.isBound() && state.is(DynamicWoodMod.LECTERN.get()))) {
             cir.setReturnValue(true);
         }
     }

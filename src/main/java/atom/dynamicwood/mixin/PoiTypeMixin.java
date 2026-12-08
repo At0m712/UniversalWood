@@ -22,8 +22,14 @@ public abstract class PoiTypeMixin {
 
     @Inject(method = "is", at = @At("RETURN"), cancellable = true)
     private void dynamicwood$barrelMatchesFishermanPoi(BlockState state, CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValue() && DynamicWoodMod.BARREL.isBound() && state.is(DynamicWoodMod.BARREL.get()) && this.matchingStates.contains(Blocks.BARREL.defaultBlockState())) {
-            cir.setReturnValue(true);
+        if (!cir.getReturnValue()) {
+            if (DynamicWoodMod.BARREL.isBound() && state.is(DynamicWoodMod.BARREL.get()) && this.matchingStates.contains(Blocks.BARREL.defaultBlockState())) {
+                cir.setReturnValue(true);
+            } else if (DynamicWoodMod.COMPOSTER.isBound() && state.is(DynamicWoodMod.COMPOSTER.get()) && this.matchingStates.contains(Blocks.COMPOSTER.defaultBlockState())) {
+                cir.setReturnValue(true);
+            } else if (DynamicWoodMod.LECTERN.isBound() && state.is(DynamicWoodMod.LECTERN.get()) && this.matchingStates.contains(Blocks.LECTERN.defaultBlockState())) {
+                cir.setReturnValue(true);
+            }
         }
     }
 }

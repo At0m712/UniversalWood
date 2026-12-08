@@ -4,13 +4,17 @@ import atom.dynamicwood.block.DynamicBarrelBlock;
 import atom.dynamicwood.block.DynamicBeehiveBlock;
 import atom.dynamicwood.block.DynamicBookshelfBlock;
 import atom.dynamicwood.block.DynamicChestBlock;
+import atom.dynamicwood.block.DynamicComposterBlock;
 import atom.dynamicwood.block.DynamicCraftingTableBlock;
 import atom.dynamicwood.block.DynamicLadderBlock;
+import atom.dynamicwood.block.DynamicLecternBlock;
 import atom.dynamicwood.block.entity.DynamicBarrelBlockEntity;
 import atom.dynamicwood.block.entity.DynamicBeehiveBlockEntity;
 import atom.dynamicwood.block.entity.DynamicChestBlockEntity;
+import atom.dynamicwood.block.entity.DynamicLecternBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.component.ModDataComponents;
+import atom.dynamicwood.config.DynamicWoodConfig;
 import atom.dynamicwood.item.DynamicWoodBlockItem;
 import atom.dynamicwood.item.DynamicWoodItemGroups;
 import atom.dynamicwood.recipe.DynamicWoodCraftingRecipe;
@@ -78,6 +82,16 @@ public class DynamicWoodMod {
             () -> new DynamicBarrelBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL))
     );
 
+    public static final DeferredBlock<DynamicComposterBlock> COMPOSTER = BLOCKS.register(
+            "composter",
+            () -> new DynamicComposterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.COMPOSTER))
+    );
+
+    public static final DeferredBlock<DynamicLecternBlock> LECTERN = BLOCKS.register(
+            "lectern",
+            () -> new DynamicLecternBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN))
+    );
+
     public static final DeferredItem<DynamicWoodBlockItem> CRAFTING_TABLE_ITEM = ITEMS.register(
             "crafting_table",
             () -> new DynamicWoodBlockItem(CRAFTING_TABLE.get(), new Item.Properties())
@@ -108,10 +122,20 @@ public class DynamicWoodMod {
             () -> new DynamicWoodBlockItem(BARREL.get(), new Item.Properties())
     );
 
+    public static final DeferredItem<DynamicWoodBlockItem> COMPOSTER_ITEM = ITEMS.register(
+            "composter",
+            () -> new DynamicWoodBlockItem(COMPOSTER.get(), new Item.Properties())
+    );
+
+    public static final DeferredItem<DynamicWoodBlockItem> LECTERN_ITEM = ITEMS.register(
+            "lectern",
+            () -> new DynamicWoodBlockItem(LECTERN.get(), new Item.Properties())
+    );
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DynamicWoodBlockEntity>> WOOD_BLOCK_ENTITY_TYPE =
             BLOCK_ENTITY_TYPES.register("dynamic_wood", () ->
                     BlockEntityType.Builder.of(DynamicWoodBlockEntity::new,
-                            CRAFTING_TABLE.get(), BOOKSHELF.get(), LADDER.get()).build(null));
+                            CRAFTING_TABLE.get(), BOOKSHELF.get(), LADDER.get(), COMPOSTER.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DynamicChestBlockEntity>> CHEST_BLOCK_ENTITY_TYPE =
             BLOCK_ENTITY_TYPES.register("dynamic_chest", () ->
@@ -124,6 +148,10 @@ public class DynamicWoodMod {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DynamicBarrelBlockEntity>> BARREL_BLOCK_ENTITY_TYPE =
             BLOCK_ENTITY_TYPES.register("dynamic_barrel", () ->
                     BlockEntityType.Builder.of(DynamicBarrelBlockEntity::new, BARREL.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DynamicLecternBlockEntity>> LECTERN_BLOCK_ENTITY_TYPE =
+            BLOCK_ENTITY_TYPES.register("dynamic_lectern", () ->
+                    BlockEntityType.Builder.of(DynamicLecternBlockEntity::new, LECTERN.get()).build(null));
 
     public static boolean isSpruce(@Nullable ResourceLocation woodId) {
         if (woodId == null) {
@@ -144,6 +172,7 @@ public class DynamicWoodMod {
 
     public DynamicWoodMod(IEventBus modEventBus) {
         LOGGER.info("[UniversalWood] Initializing NeoForge mod...");
+        DynamicWoodConfig.load();
         ModDataComponents.register(modEventBus);
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
