@@ -4,6 +4,8 @@ import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodHolder;
 import atom.dynamicwood.component.ModDataComponents;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.client.renderer.blockentity.LecternRenderer;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.Direction;
@@ -65,9 +67,32 @@ public class DynamicWoodClient {
     );
     public static final DynamicWoodModel BARREL_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.BARREL, Direction.UP, false);
 
+    public static final Map<Integer, DynamicWoodModel> COMPOSTER_BLOCK_MODELS = Map.of(
+            0, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 0),
+            1, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 1),
+            2, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 2),
+            3, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 3),
+            4, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 4),
+            5, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 5),
+            6, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 6),
+            7, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 7),
+            8, new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 8)
+    );
+    public static final DynamicWoodModel COMPOSTER_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.COMPOSTER, Direction.NORTH, 0);
+
+    public static final Map<Direction, DynamicWoodModel> LECTERN_BLOCK_MODELS = Map.of(
+            Direction.NORTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.NORTH, 0),
+            Direction.EAST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.EAST, 0),
+            Direction.SOUTH, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.SOUTH, 0),
+            Direction.WEST, new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.WEST, 0)
+    );
+    public static final DynamicWoodModel LECTERN_ITEM_MODEL = new DynamicWoodModel(DynamicWoodModel.FurnitureType.LECTERN, Direction.NORTH, 0);
+
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE.get(), DynamicChestRenderer::new);
+        event.registerBlockEntityRenderer(DynamicWoodMod.LECTERN_BLOCK_ENTITY_TYPE.get(),
+                (BlockEntityRendererProvider<net.minecraft.world.level.block.entity.LecternBlockEntity>) LecternRenderer::new);
     }
 
     @SubscribeEvent
@@ -82,7 +107,7 @@ public class DynamicWoodClient {
                 }
             }
             return WoodColorResolver.getTintArgb(woodId);
-        }, DynamicWoodMod.BEEHIVE.get(), DynamicWoodMod.BARREL.get());
+        }, DynamicWoodMod.BEEHIVE.get(), DynamicWoodMod.BARREL.get(), DynamicWoodMod.COMPOSTER.get(), DynamicWoodMod.LECTERN.get());
     }
 
     @SubscribeEvent
@@ -91,7 +116,7 @@ public class DynamicWoodClient {
             if (tintIndex != 0) return -1;
             ResourceLocation woodId = ModDataComponents.getWoodType(stack);
             return WoodColorResolver.getTintArgb(woodId != null ? woodId : DynamicWoodBlockEntity.DEFAULT_WOOD);
-        }, DynamicWoodMod.BEEHIVE_ITEM.get(), DynamicWoodMod.BARREL_ITEM.get());
+        }, DynamicWoodMod.BEEHIVE_ITEM.get(), DynamicWoodMod.BARREL_ITEM.get(), DynamicWoodMod.COMPOSTER_ITEM.get(), DynamicWoodMod.LECTERN_ITEM.get());
     }
 
     @SubscribeEvent
@@ -139,6 +164,20 @@ public class DynamicWoodClient {
                                 ? BARREL_OPEN_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL)
                                 : BARREL_BLOCK_MODELS.getOrDefault(facing, BARREL_ITEM_MODEL));
                     }
+                } else if ("composter".equals(path)) {
+                    if (isItem) {
+                        COMPOSTER_ITEM_MODEL.setTransformsFrom(entry.getValue());
+                        entry.setValue(COMPOSTER_ITEM_MODEL);
+                    } else {
+                        entry.setValue(COMPOSTER_BLOCK_MODELS.getOrDefault(parseLevel(variant), COMPOSTER_ITEM_MODEL));
+                    }
+                } else if ("lectern".equals(path)) {
+                    if (isItem) {
+                        LECTERN_ITEM_MODEL.setTransformsFrom(entry.getValue());
+                        entry.setValue(LECTERN_ITEM_MODEL);
+                    } else {
+                        entry.setValue(LECTERN_BLOCK_MODELS.getOrDefault(parseFacing(variant), LECTERN_ITEM_MODEL));
+                    }
                 }
             }
         }
@@ -160,5 +199,18 @@ public class DynamicWoodClient {
         if (variant.contains("facing=south")) return Direction.SOUTH;
         if (variant.contains("facing=west")) return Direction.WEST;
         return Direction.NORTH;
+    }
+
+    private static int parseLevel(String variant) {
+        int idx = variant.indexOf("level=");
+        if (idx < 0) return 0;
+        int start = idx + 6;
+        int end = variant.indexOf(',', start);
+        String num = (end < 0) ? variant.substring(start) : variant.substring(start, end);
+        try {
+            return Integer.parseInt(num.trim());
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 }

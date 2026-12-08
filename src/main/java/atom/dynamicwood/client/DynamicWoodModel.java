@@ -8,6 +8,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.block.model.BlockElementFace;
+import net.minecraft.client.renderer.block.model.BlockElementRotation;
 import net.minecraft.client.renderer.block.model.BlockFaceUV;
 import net.minecraft.client.renderer.block.model.FaceBakery;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
@@ -33,7 +34,9 @@ import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.block.LadderBlock;
+import net.minecraft.world.level.block.LecternBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.ChunkRenderTypeSet;
 import net.minecraftforge.client.model.IDynamicBakedModel;
@@ -57,10 +60,12 @@ public class DynamicWoodModel implements IDynamicBakedModel {
         BOOKSHELF,
         LADDER,
         BEEHIVE,
-        BARREL
+        BARREL,
+        COMPOSTER,
+        LECTERN
     }
 
-    public record ModelCacheKey(ResourceLocation woodId, Direction facing, boolean honey) {
+    public record ModelCacheKey(ResourceLocation woodId, Direction facing, int variant) {
     }
 
     public record CachedModelData(
@@ -102,7 +107,7 @@ public class DynamicWoodModel implements IDynamicBakedModel {
 
     private final FurnitureType furnitureType;
     private final @Nullable Direction blockFacing;
-    private final boolean blockHoney;
+    private final int blockVariant;
     private final ConcurrentHashMap<ModelCacheKey, CachedModelData> cache = new ConcurrentHashMap<>();
     private @Nullable ItemTransforms customTransforms;
     private final ItemOverrides itemOverrides = new ItemOverrides() {
@@ -110,36 +115,40 @@ public class DynamicWoodModel implements IDynamicBakedModel {
         public @Nullable BakedModel resolve(BakedModel model, ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
             ResourceLocation woodId = ModDataComponents.getWoodType(stack);
             if (woodId == null) woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
-            boolean honey = false;
+            int variant = 0;
             if (furnitureType == FurnitureType.BEEHIVE && stack.hasTag()) {
                 CompoundTag blockStateTag = stack.getTag().getCompound("BlockStateTag");
                 if (blockStateTag.contains("honey_level")) {
                     try {
                         if (Integer.parseInt(blockStateTag.getString("honey_level")) >= BeehiveBlock.MAX_HONEY_LEVELS) {
-                            honey = true;
+                            variant = 1;
                         }
                     } catch (NumberFormatException ignored) {
                     }
                 }
             }
             Direction itemFacing = (furnitureType == FurnitureType.BARREL) ? Direction.UP : Direction.NORTH;
-            CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, itemFacing, honey));
+            CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, itemFacing, variant));
             return new ItemBakedModel(data.itemQuads(), data.particleSprite(), getTransforms(), useAmbientOcclusion());
         }
     };
 
     public DynamicWoodModel(FurnitureType furnitureType) {
-        this(furnitureType, null, false);
+        this(furnitureType, null, 0);
     }
 
     public DynamicWoodModel(FurnitureType furnitureType, @Nullable Direction blockFacing) {
-        this(furnitureType, blockFacing, false);
+        this(furnitureType, blockFacing, 0);
     }
 
-    public DynamicWoodModel(FurnitureType furnitureType, @Nullable Direction blockFacing, boolean blockHoney) {
+    public DynamicWoodModel(FurnitureType furnitureType, @Nullable Direction blockFacing, boolean blockFlag) {
+        this(furnitureType, blockFacing, blockFlag ? 1 : 0);
+    }
+
+    public DynamicWoodModel(FurnitureType furnitureType, @Nullable Direction blockFacing, int blockVariant) {
         this.furnitureType = furnitureType;
         this.blockFacing = blockFacing;
-        this.blockHoney = blockHoney;
+        this.blockVariant = blockVariant;
         REGISTERED_MODELS.add(this);
     }
 
@@ -158,15 +167,17 @@ public class DynamicWoodModel implements IDynamicBakedModel {
     private CachedModelData getOrBuildModelData(ModelCacheKey key) {
         ResourceLocation safeWoodId = (key.woodId() != null) ? key.woodId() : DynamicWoodBlockEntity.DEFAULT_WOOD;
         Direction safeFacing = (key.facing() != null) ? key.facing() : Direction.NORTH;
-        ModelCacheKey safeKey = new ModelCacheKey(safeWoodId, safeFacing, key.honey());
+        ModelCacheKey safeKey = new ModelCacheKey(safeWoodId, safeFacing, key.variant());
         return cache.computeIfAbsent(safeKey, this::buildModelData);
     }
 
     private CachedModelData buildModelData(ModelCacheKey key) {
         return switch (furnitureType) {
             case LADDER -> buildLadderModelData(key.woodId(), key.facing());
-            case BEEHIVE -> buildBeehiveModelData(key.woodId(), key.facing(), key.honey());
-            case BARREL -> buildBarrelModelData(key.woodId(), key.facing(), key.honey());
+            case BEEHIVE -> buildBeehiveModelData(key.woodId(), key.facing(), key.variant() != 0);
+            case BARREL -> buildBarrelModelData(key.woodId(), key.facing(), key.variant() != 0);
+            case COMPOSTER -> buildComposterModelData(key.woodId(), key.variant());
+            case LECTERN -> buildLecternModelData(key.woodId(), key.facing());
             default -> buildCubeModelData(key.woodId());
         };
     }
@@ -180,12 +191,115 @@ public class DynamicWoodModel implements IDynamicBakedModel {
     }
 
     private BakedQuad bakeQuad(Vector3f from, Vector3f to, float[] uvs, TextureAtlasSprite sprite, Direction dir, ModelState state, int tintIndex) {
-        return bakeQuad(from, to, uvs, 0, sprite, dir, state, tintIndex);
+        return bakeQuad(from, to, uvs, 0, sprite, dir, state, tintIndex, null);
     }
 
     private BakedQuad bakeQuad(Vector3f from, Vector3f to, float[] uvs, int uvRotation, TextureAtlasSprite sprite, Direction dir, ModelState state, int tintIndex) {
+        return bakeQuad(from, to, uvs, uvRotation, sprite, dir, state, tintIndex, null);
+    }
+
+    private BakedQuad bakeQuad(Vector3f from, Vector3f to, float[] uvs, int uvRotation, TextureAtlasSprite sprite, Direction dir, ModelState state, int tintIndex, @Nullable BlockElementRotation rot) {
         BlockElementFace face = new BlockElementFace(dir, tintIndex, "", new BlockFaceUV(uvs, uvRotation));
-        return FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, state, null, true, BAKE_SOURCE_ID);
+        return FACE_BAKERY.bakeQuad(from, to, face, sprite, dir, state, rot, true, BAKE_SOURCE_ID);
+    }
+
+    private CachedModelData buildComposterModelData(ResourceLocation woodId, int level) {
+        TextureAtlas atlas = getBlockAtlas();
+        TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
+
+        TextureAtlasSprite sideSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/composter_side_base"), new ResourceLocation("minecraft", "block/composter_side")) : null;
+        TextureAtlasSprite topSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/composter_top_base"), new ResourceLocation("minecraft", "block/composter_top")) : null;
+        TextureAtlasSprite bottomSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/composter_bottom_base"), new ResourceLocation("minecraft", "block/composter_bottom")) : null;
+
+        if (!isValidSprite(sideSprite)) sideSprite = plankSprite;
+        if (!isValidSprite(topSprite)) topSprite = plankSprite;
+        if (!isValidSprite(bottomSprite)) bottomSprite = plankSprite;
+
+        List<BakedQuad> allQuads = new ArrayList<>();
+        ModelState state = BlockModelRotation.X0_Y0;
+
+        Vector3f fFrom = new Vector3f(0, 0, 0), fTo = new Vector3f(16, 2, 16);
+        allQuads.add(bakeQuad(fFrom, fTo, new float[]{0, 0, 16, 16}, bottomSprite, Direction.UP, state, 0));
+        allQuads.add(bakeQuad(fFrom, fTo, new float[]{0, 0, 16, 16}, bottomSprite, Direction.DOWN, state, 0));
+
+        Vector3f wFrom = new Vector3f(0, 0, 0), wTo = new Vector3f(2, 16, 16);
+        allQuads.add(bakeQuad(wFrom, wTo, new float[]{0, 0, 2, 16}, topSprite, Direction.UP, state, 0));
+        allQuads.add(bakeQuad(wFrom, wTo, new float[]{14, 0, 16, 16}, sideSprite, Direction.NORTH, state, 0));
+        allQuads.add(bakeQuad(wFrom, wTo, new float[]{0, 0, 2, 16}, sideSprite, Direction.SOUTH, state, 0));
+        allQuads.add(bakeQuad(wFrom, wTo, new float[]{0, 0, 16, 16}, sideSprite, Direction.WEST, state, 0));
+        allQuads.add(bakeQuad(wFrom, wTo, new float[]{0, 0, 16, 16}, sideSprite, Direction.EAST, state, 0));
+
+        Vector3f eFrom = new Vector3f(14, 0, 0), eTo = new Vector3f(16, 16, 16);
+        allQuads.add(bakeQuad(eFrom, eTo, new float[]{14, 0, 16, 16}, topSprite, Direction.UP, state, 0));
+        allQuads.add(bakeQuad(eFrom, eTo, new float[]{0, 0, 2, 16}, sideSprite, Direction.NORTH, state, 0));
+        allQuads.add(bakeQuad(eFrom, eTo, new float[]{14, 0, 16, 16}, sideSprite, Direction.SOUTH, state, 0));
+        allQuads.add(bakeQuad(eFrom, eTo, new float[]{0, 0, 16, 16}, sideSprite, Direction.WEST, state, 0));
+        allQuads.add(bakeQuad(eFrom, eTo, new float[]{0, 0, 16, 16}, sideSprite, Direction.EAST, state, 0));
+
+        Vector3f nFrom = new Vector3f(2, 0, 0), nTo = new Vector3f(14, 16, 2);
+        allQuads.add(bakeQuad(nFrom, nTo, new float[]{2, 0, 14, 2}, topSprite, Direction.UP, state, 0));
+        allQuads.add(bakeQuad(nFrom, nTo, new float[]{2, 0, 14, 16}, sideSprite, Direction.NORTH, state, 0));
+        allQuads.add(bakeQuad(nFrom, nTo, new float[]{2, 0, 14, 16}, sideSprite, Direction.SOUTH, state, 0));
+
+        Vector3f sFrom = new Vector3f(2, 0, 14), sTo = new Vector3f(14, 16, 16);
+        allQuads.add(bakeQuad(sFrom, sTo, new float[]{2, 14, 14, 16}, topSprite, Direction.UP, state, 0));
+        allQuads.add(bakeQuad(sFrom, sTo, new float[]{2, 0, 14, 16}, sideSprite, Direction.NORTH, state, 0));
+        allQuads.add(bakeQuad(sFrom, sTo, new float[]{2, 0, 14, 16}, sideSprite, Direction.SOUTH, state, 0));
+
+        if (level > 0 && atlas != null) {
+            TextureAtlasSprite contentSprite = resolveAtlasSprite(atlas,
+                    new ResourceLocation("minecraft", level >= ComposterBlock.READY ? "block/composter_ready" : "block/composter_compost"),
+                    null);
+            if (isValidSprite(contentSprite)) {
+                float topY = (level >= ComposterBlock.READY) ? 15.0f : (1.0f + Math.min(level, 7) * 2.0f);
+                allQuads.add(bakeQuad(new Vector3f(2, 0, 2), new Vector3f(14, topY, 14), new float[]{2, 2, 14, 14}, contentSprite, Direction.UP, state, -1));
+            }
+        }
+
+        return new CachedModelData(emptyCulledMap(), emptyCulledMap(), allQuads, allQuads, plankSprite);
+    }
+
+    private CachedModelData buildLecternModelData(ResourceLocation woodId, Direction facing) {
+        TextureAtlas atlas = getBlockAtlas();
+        TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
+
+        TextureAtlasSprite baseSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/lectern_base_base"), new ResourceLocation("minecraft", "block/lectern_base")) : null;
+        TextureAtlasSprite frontSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/lectern_front_base"), new ResourceLocation("minecraft", "block/lectern_front")) : null;
+        TextureAtlasSprite sidesSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/lectern_sides_base"), new ResourceLocation("minecraft", "block/lectern_sides")) : null;
+        TextureAtlasSprite topSprite = (atlas != null) ? resolveAtlasSprite(atlas, new ResourceLocation(DynamicWoodMod.MOD_ID, "block/lectern_top_base"), new ResourceLocation("minecraft", "block/lectern_top")) : null;
+
+        if (!isValidSprite(baseSprite)) baseSprite = plankSprite;
+        if (!isValidSprite(frontSprite)) frontSprite = plankSprite;
+        if (!isValidSprite(sidesSprite)) sidesSprite = plankSprite;
+        if (!isValidSprite(topSprite)) topSprite = plankSprite;
+
+        List<BakedQuad> allQuads = new ArrayList<>();
+        ModelState state = getLadderRotation(facing);
+
+        Vector3f bFrom = new Vector3f(0, 0, 0), bTo = new Vector3f(16, 2, 16);
+        allQuads.add(bakeQuad(bFrom, bTo, new float[]{0, 14, 16, 16}, 0, baseSprite, Direction.NORTH, state, 0, null));
+        allQuads.add(bakeQuad(bFrom, bTo, new float[]{0, 6, 16, 8}, 0, baseSprite, Direction.EAST, state, 0, null));
+        allQuads.add(bakeQuad(bFrom, bTo, new float[]{0, 6, 16, 8}, 0, baseSprite, Direction.SOUTH, state, 0, null));
+        allQuads.add(bakeQuad(bFrom, bTo, new float[]{0, 6, 16, 8}, 0, baseSprite, Direction.WEST, state, 0, null));
+        allQuads.add(bakeQuad(bFrom, bTo, new float[]{0, 0, 16, 16}, 180, baseSprite, Direction.UP, state, 0, null));
+        allQuads.add(bakeQuad(bFrom, bTo, new float[]{0, 0, 16, 16}, 0, plankSprite, Direction.DOWN, state, -1, null));
+
+        Vector3f pFrom = new Vector3f(4, 2, 4), pTo = new Vector3f(12, 15, 12);
+        allQuads.add(bakeQuad(pFrom, pTo, new float[]{0, 0, 8, 13}, 0, frontSprite, Direction.NORTH, state, 0, null));
+        allQuads.add(bakeQuad(pFrom, pTo, new float[]{2, 16, 15, 8}, 90, sidesSprite, Direction.EAST, state, 0, null));
+        allQuads.add(bakeQuad(pFrom, pTo, new float[]{8, 3, 16, 16}, 0, frontSprite, Direction.SOUTH, state, 0, null));
+        allQuads.add(bakeQuad(pFrom, pTo, new float[]{2, 8, 15, 16}, 90, sidesSprite, Direction.WEST, state, 0, null));
+
+        Vector3f tFrom = new Vector3f(0.0125f, 12, 3), tTo = new Vector3f(15.9875f, 16, 16);
+        BlockElementRotation topRot = new BlockElementRotation(new Vector3f(0.5f, 0.5f, 0.5f), Direction.Axis.X, -22.5f, false);
+        allQuads.add(bakeQuad(tFrom, tTo, new float[]{0, 0, 16, 4}, 0, sidesSprite, Direction.NORTH, state, 0, topRot));
+        allQuads.add(bakeQuad(tFrom, tTo, new float[]{0, 4, 13, 8}, 0, sidesSprite, Direction.EAST, state, 0, topRot));
+        allQuads.add(bakeQuad(tFrom, tTo, new float[]{0, 4, 16, 8}, 0, sidesSprite, Direction.SOUTH, state, 0, topRot));
+        allQuads.add(bakeQuad(tFrom, tTo, new float[]{0, 4, 13, 8}, 0, sidesSprite, Direction.WEST, state, 0, topRot));
+        allQuads.add(bakeQuad(tFrom, tTo, new float[]{0, 1, 16, 14}, 180, topSprite, Direction.UP, state, 0, topRot));
+        allQuads.add(bakeQuad(tFrom, tTo, new float[]{0, 0, 16, 13}, 0, plankSprite, Direction.DOWN, state, -1, topRot));
+
+        return new CachedModelData(emptyCulledMap(), emptyCulledMap(), allQuads, allQuads, plankSprite);
     }
 
     private CachedModelData buildBarrelModelData(ResourceLocation woodId, Direction facing, boolean open) {
@@ -576,18 +690,22 @@ public class DynamicWoodModel implements IDynamicBakedModel {
         if (woodId == null) woodId = DynamicWoodBlockEntity.DEFAULT_WOOD;
 
         Direction facing = (blockFacing != null) ? blockFacing : Direction.NORTH;
-        boolean honey = blockHoney;
+        int variant = blockVariant;
         if (furnitureType == FurnitureType.LADDER && state != null && state.hasProperty(LadderBlock.FACING)) {
             facing = state.getValue(LadderBlock.FACING);
         } else if (furnitureType == FurnitureType.BEEHIVE && state != null) {
             if (state.hasProperty(BeehiveBlock.FACING)) facing = state.getValue(BeehiveBlock.FACING);
-            if (state.hasProperty(BeehiveBlock.HONEY_LEVEL)) honey = state.getValue(BeehiveBlock.HONEY_LEVEL) >= BeehiveBlock.MAX_HONEY_LEVELS;
+            if (state.hasProperty(BeehiveBlock.HONEY_LEVEL)) variant = state.getValue(BeehiveBlock.HONEY_LEVEL) >= BeehiveBlock.MAX_HONEY_LEVELS ? 1 : 0;
         } else if (furnitureType == FurnitureType.BARREL && state != null) {
             if (state.hasProperty(BarrelBlock.FACING)) facing = state.getValue(BarrelBlock.FACING);
-            if (state.hasProperty(BarrelBlock.OPEN)) honey = state.getValue(BarrelBlock.OPEN);
+            if (state.hasProperty(BarrelBlock.OPEN)) variant = state.getValue(BarrelBlock.OPEN) ? 1 : 0;
+        } else if (furnitureType == FurnitureType.COMPOSTER && state != null) {
+            if (state.hasProperty(ComposterBlock.LEVEL)) variant = state.getValue(ComposterBlock.LEVEL);
+        } else if (furnitureType == FurnitureType.LECTERN && state != null) {
+            if (state.hasProperty(LecternBlock.FACING)) facing = state.getValue(LecternBlock.FACING);
         }
 
-        CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, facing, honey));
+        CachedModelData data = getOrBuildModelData(new ModelCacheKey(woodId, facing, variant));
         if (side == null) {
             return (renderType == null || renderType == RenderType.cutout()) ? data.cutoutUnculled() : List.of();
         }
@@ -627,7 +745,7 @@ public class DynamicWoodModel implements IDynamicBakedModel {
     @Override
     public TextureAtlasSprite getParticleIcon() {
         Direction facing = (blockFacing != null) ? blockFacing : Direction.NORTH;
-        return getOrBuildModelData(new ModelCacheKey(DynamicWoodBlockEntity.DEFAULT_WOOD, facing, blockHoney)).particleSprite();
+        return getOrBuildModelData(new ModelCacheKey(DynamicWoodBlockEntity.DEFAULT_WOOD, facing, blockVariant)).particleSprite();
     }
 
     @Override

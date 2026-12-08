@@ -44,6 +44,12 @@ public abstract class IngredientMixin {
         if (DynamicWoodMod.BARREL_ITEM.isPresent() && item == DynamicWoodMod.BARREL_ITEM.get()) {
             return Items.BARREL;
         }
+        if (DynamicWoodMod.COMPOSTER_ITEM.isPresent() && item == DynamicWoodMod.COMPOSTER_ITEM.get()) {
+            return Items.COMPOSTER;
+        }
+        if (DynamicWoodMod.LECTERN_ITEM.isPresent() && item == DynamicWoodMod.LECTERN_ITEM.get()) {
+            return Items.LECTERN;
+        }
         return null;
     }
 }
