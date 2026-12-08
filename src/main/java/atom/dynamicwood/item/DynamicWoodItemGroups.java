@@ -3,6 +3,7 @@ package atom.dynamicwood.item;
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.component.ModDataComponents;
+import atom.dynamicwood.config.DynamicWoodConfig;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -60,32 +61,60 @@ public final class DynamicWoodItemGroups {
                         }
 
                         for (Identifier woodId : plankIds) {
+                            if (DynamicWoodConfig.isPlankBlacklisted(woodId)) {
+                                continue;
+                            }
+
                             if (!isOak(woodId)) {
-                                ItemStack craftingTable = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
-                                craftingTable.set(ModDataComponents.WOOD_TYPE, woodId);
-                                output.accept(craftingTable);
+                                if (DynamicWoodConfig.isBlockEnabled("crafting_table")) {
+                                    ItemStack craftingTable = new ItemStack(DynamicWoodMod.CRAFTING_TABLE_ITEM);
+                                    craftingTable.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(craftingTable);
+                                }
 
-                                ItemStack bookshelf = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
-                                bookshelf.set(ModDataComponents.WOOD_TYPE, woodId);
-                                output.accept(bookshelf);
+                                if (DynamicWoodConfig.isBlockEnabled("bookshelf")) {
+                                    ItemStack bookshelf = new ItemStack(DynamicWoodMod.BOOKSHELF_ITEM);
+                                    bookshelf.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(bookshelf);
+                                }
 
-                                ItemStack ladder = new ItemStack(DynamicWoodMod.LADDER_ITEM);
-                                ladder.set(ModDataComponents.WOOD_TYPE, woodId);
-                                output.accept(ladder);
+                                if (DynamicWoodConfig.isBlockEnabled("ladder")) {
+                                    ItemStack ladder = new ItemStack(DynamicWoodMod.LADDER_ITEM);
+                                    ladder.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(ladder);
+                                }
 
-                                ItemStack chest = new ItemStack(DynamicWoodMod.CHEST_ITEM);
-                                chest.set(ModDataComponents.WOOD_TYPE, woodId);
-                                output.accept(chest);
+                                if (DynamicWoodConfig.isBlockEnabled("chest")) {
+                                    ItemStack chest = new ItemStack(DynamicWoodMod.CHEST_ITEM);
+                                    chest.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(chest);
+                                }
 
-                                ItemStack beehive = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
-                                beehive.set(ModDataComponents.WOOD_TYPE, woodId);
-                                output.accept(beehive);
+                                if (DynamicWoodConfig.isBlockEnabled("beehive")) {
+                                    ItemStack beehive = new ItemStack(DynamicWoodMod.BEEHIVE_ITEM);
+                                    beehive.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(beehive);
+                                }
+
+                                if (DynamicWoodConfig.isBlockEnabled("lectern")) {
+                                    ItemStack lectern = new ItemStack(DynamicWoodMod.LECTERN_ITEM);
+                                    lectern.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(lectern);
+                                }
                             }
 
                             if (!DynamicWoodMod.isSpruce(woodId)) {
-                                ItemStack barrel = new ItemStack(DynamicWoodMod.BARREL_ITEM);
-                                barrel.set(ModDataComponents.WOOD_TYPE, woodId);
-                                output.accept(barrel);
+                                if (DynamicWoodConfig.isBlockEnabled("barrel")) {
+                                    ItemStack barrel = new ItemStack(DynamicWoodMod.BARREL_ITEM);
+                                    barrel.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(barrel);
+                                }
+
+                                if (DynamicWoodConfig.isBlockEnabled("composter")) {
+                                    ItemStack composter = new ItemStack(DynamicWoodMod.COMPOSTER_ITEM);
+                                    composter.set(ModDataComponents.WOOD_TYPE, woodId);
+                                    output.accept(composter);
+                                }
                             }
                         }
                     })

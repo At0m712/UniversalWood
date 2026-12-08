@@ -4,13 +4,17 @@ import atom.dynamicwood.block.DynamicBarrelBlock;
 import atom.dynamicwood.block.DynamicBeehiveBlock;
 import atom.dynamicwood.block.DynamicBookshelfBlock;
 import atom.dynamicwood.block.DynamicChestBlock;
+import atom.dynamicwood.block.DynamicComposterBlock;
 import atom.dynamicwood.block.DynamicCraftingTableBlock;
 import atom.dynamicwood.block.DynamicLadderBlock;
+import atom.dynamicwood.block.DynamicLecternBlock;
 import atom.dynamicwood.block.entity.DynamicBarrelBlockEntity;
 import atom.dynamicwood.block.entity.DynamicBeehiveBlockEntity;
 import atom.dynamicwood.block.entity.DynamicChestBlockEntity;
+import atom.dynamicwood.block.entity.DynamicLecternBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.component.ModDataComponents;
+import atom.dynamicwood.config.DynamicWoodConfig;
 import atom.dynamicwood.item.DynamicWoodBlockItem;
 import atom.dynamicwood.item.DynamicWoodItemGroups;
 import atom.dynamicwood.recipe.DynamicWoodCraftingRecipe;
@@ -89,6 +93,24 @@ public class DynamicWoodMod implements ModInitializer {
             Identifier.fromNamespaceAndPath(MOD_ID, "barrel")
     );
 
+    public static final ResourceKey<Block> COMPOSTER_BLOCK_KEY = ResourceKey.create(
+            Registries.BLOCK,
+            Identifier.fromNamespaceAndPath(MOD_ID, "composter")
+    );
+    public static final ResourceKey<Item> COMPOSTER_ITEM_KEY = ResourceKey.create(
+            Registries.ITEM,
+            Identifier.fromNamespaceAndPath(MOD_ID, "composter")
+    );
+
+    public static final ResourceKey<Block> LECTERN_BLOCK_KEY = ResourceKey.create(
+            Registries.BLOCK,
+            Identifier.fromNamespaceAndPath(MOD_ID, "lectern")
+    );
+    public static final ResourceKey<Item> LECTERN_ITEM_KEY = ResourceKey.create(
+            Registries.ITEM,
+            Identifier.fromNamespaceAndPath(MOD_ID, "lectern")
+    );
+
     public static final DynamicCraftingTableBlock CRAFTING_TABLE = Registry.register(
             BuiltInRegistries.BLOCK,
             CRAFTING_TABLE_BLOCK_KEY,
@@ -140,6 +162,24 @@ public class DynamicWoodMod implements ModInitializer {
             new DynamicBarrelBlock(
                     BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)
                             .setId(BARREL_BLOCK_KEY)
+            )
+    );
+
+    public static final DynamicComposterBlock COMPOSTER = Registry.register(
+            BuiltInRegistries.BLOCK,
+            COMPOSTER_BLOCK_KEY,
+            new DynamicComposterBlock(
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.COMPOSTER)
+                            .setId(COMPOSTER_BLOCK_KEY)
+            )
+    );
+
+    public static final DynamicLecternBlock LECTERN = Registry.register(
+            BuiltInRegistries.BLOCK,
+            LECTERN_BLOCK_KEY,
+            new DynamicLecternBlock(
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN)
+                            .setId(LECTERN_BLOCK_KEY)
             )
     );
 
@@ -197,10 +237,28 @@ public class DynamicWoodMod implements ModInitializer {
             )
     );
 
+    public static final DynamicWoodBlockItem COMPOSTER_ITEM = Registry.register(
+            BuiltInRegistries.ITEM,
+            COMPOSTER_ITEM_KEY,
+            new DynamicWoodBlockItem(
+                    COMPOSTER,
+                    new Item.Properties().setId(COMPOSTER_ITEM_KEY)
+            )
+    );
+
+    public static final DynamicWoodBlockItem LECTERN_ITEM = Registry.register(
+            BuiltInRegistries.ITEM,
+            LECTERN_ITEM_KEY,
+            new DynamicWoodBlockItem(
+                    LECTERN,
+                    new Item.Properties().setId(LECTERN_ITEM_KEY)
+            )
+    );
+
     public static final BlockEntityType<DynamicWoodBlockEntity> WOOD_BLOCK_ENTITY_TYPE = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             Identifier.fromNamespaceAndPath(MOD_ID, "dynamic_wood"),
-            FabricBlockEntityTypeBuilder.create(DynamicWoodBlockEntity::new, CRAFTING_TABLE, BOOKSHELF, LADDER).build()
+            FabricBlockEntityTypeBuilder.create(DynamicWoodBlockEntity::new, CRAFTING_TABLE, BOOKSHELF, LADDER, COMPOSTER).build()
     );
 
     public static final BlockEntityType<DynamicChestBlockEntity> CHEST_BLOCK_ENTITY_TYPE = Registry.register(
@@ -219,6 +277,12 @@ public class DynamicWoodMod implements ModInitializer {
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             Identifier.fromNamespaceAndPath(MOD_ID, "dynamic_barrel"),
             FabricBlockEntityTypeBuilder.create(DynamicBarrelBlockEntity::new, BARREL).build()
+    );
+
+    public static final BlockEntityType<DynamicLecternBlockEntity> LECTERN_BLOCK_ENTITY_TYPE = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(MOD_ID, "dynamic_lectern"),
+            FabricBlockEntityTypeBuilder.create(DynamicLecternBlockEntity::new, LECTERN).build()
     );
 
     public static boolean isSpruce(@Nullable Identifier woodId) {
@@ -268,6 +332,7 @@ public class DynamicWoodMod implements ModInitializer {
     @Override
     public void onInitialize() {
         LOGGER.info("[UniversalWood] Initializing common components and registrations...");
+        DynamicWoodConfig.load();
         ModDataComponents.initialize();
         DynamicWoodItemGroups.initialize();
 
@@ -281,6 +346,8 @@ public class DynamicWoodMod implements ModInitializer {
         net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(BOOKSHELF, 30, 20);
         net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(LADDER, 15, 60);
         net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(BEEHIVE, 5, 20);
+        net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(COMPOSTER, 5, 20);
+        net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(LECTERN, 30, 20);
 
         PoiHelper.register(Identifier.fromNamespaceAndPath(MOD_ID, "beehive"), 0, 1, BEEHIVE);
 
