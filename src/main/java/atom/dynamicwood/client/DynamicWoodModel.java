@@ -28,7 +28,6 @@ import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.item.ModelRenderProperties;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -1201,22 +1200,11 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
     }
 
     private @Nullable TextureAtlas getBlockAtlas() {
-        TextureAtlas atlas = null;
         try {
-            atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+            return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
         } catch (Exception ignored) {
+            return null;
         }
-
-        if (atlas == null) {
-            try {
-                AbstractTexture tex = Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
-                if (tex instanceof TextureAtlas ta) {
-                    atlas = ta;
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return atlas;
     }
 
     private TextureAtlasSprite resolvePlankSprite(Identifier woodId) {

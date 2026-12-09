@@ -29,6 +29,8 @@ public abstract class PoiTypeMixin {
                 cir.setReturnValue(true);
             } else if (state.is(DynamicWoodMod.LECTERN) && this.matchingStates.contains(Blocks.LECTERN.defaultBlockState())) {
                 cir.setReturnValue(true);
+            } else if (state.is(DynamicWoodMod.BEEHIVE) && this.matchingStates.contains(Blocks.BEEHIVE.defaultBlockState())) {
+                cir.setReturnValue(true);
             }
         }
     }

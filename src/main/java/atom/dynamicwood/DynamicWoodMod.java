@@ -20,7 +20,6 @@ import atom.dynamicwood.item.DynamicWoodItemGroups;
 import atom.dynamicwood.recipe.DynamicWoodCraftingRecipe;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.fabricmc.fabric.api.object.builder.v1.world.poi.PoiHelper;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -348,8 +347,6 @@ public class DynamicWoodMod implements ModInitializer {
         net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(BEEHIVE, 5, 20);
         net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(COMPOSTER, 5, 20);
         net.fabricmc.fabric.api.registry.FlammableBlockRegistry.getDefaultInstance().add(LECTERN, 30, 20);
-
-        PoiHelper.register(Identifier.fromNamespaceAndPath(MOD_ID, "beehive"), 0, 1, BEEHIVE);
 
         LOGGER.info("[UniversalWood] Successfully initialized!");
     }

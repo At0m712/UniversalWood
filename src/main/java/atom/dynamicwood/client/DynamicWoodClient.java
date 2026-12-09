@@ -8,11 +8,15 @@ import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.LecternRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.level.block.BarrelBlock;
@@ -93,12 +97,23 @@ public class DynamicWoodClient implements ClientModInitializer {
 
     public static final DynamicChestItemModel CHEST_ITEM_MODEL = new DynamicChestItemModel();
 
+    private static <T extends BlockEntity, S extends BlockEntityRenderState> void registerRenderer(
+            net.minecraft.world.level.block.entity.BlockEntityType<? extends T> type,
+            BlockEntityRendererProvider<T, S> provider
+    ) {
+        Registry.register(
+                BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+                BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type),
+                provider
+        );
+    }
+
     @Override
     public void onInitializeClient() {
         DynamicWoodMod.LOGGER.info("[UniversalWood] Initializing client renderer and model loading plugins...");
 
-        BlockEntityRenderers.register(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, DynamicChestRenderer::new);
-        BlockEntityRenderers.register(DynamicWoodMod.LECTERN_BLOCK_ENTITY_TYPE, LecternRenderer::new);
+        registerRenderer(DynamicWoodMod.CHEST_BLOCK_ENTITY_TYPE, DynamicChestRenderer::new);
+        registerRenderer(DynamicWoodMod.LECTERN_BLOCK_ENTITY_TYPE, LecternRenderer::new);
 
         BlockColorRegistry.register(List.of(new BlockTintSource() {
             @Override
