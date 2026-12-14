@@ -762,7 +762,16 @@ public class DynamicWoodModel implements BlockStateModel, FabricBlockStateModel,
         TextureAtlasSprite plankSprite = oak ? null : resolvePlankSprite(woodId);
 
         List<BlockStateModelPart> vanillaParts = collectVanillaLadderParts(facing);
-        if (!vanillaParts.isEmpty()) {
+        int vanillaQuadCount = 0;
+        for (BlockStateModelPart vp : vanillaParts) {
+            vanillaQuadCount += vp.getQuads(null).size();
+            for (Direction dir : Direction.values()) {
+                vanillaQuadCount += vp.getQuads(dir).size();
+            }
+        }
+        // Only adapt non-oak ladders when a resource pack provides 3D geometry (> 2 quads);
+        // vanilla's 2-quad flat plane relies on alpha cutouts, so non-oak falls back to our rail+rung model.
+        if (vanillaQuadCount > 0 && (oak || vanillaQuadCount > 2)) {
             Material.Baked particleMat = oak
                     ? Minecraft.getInstance().getModelManager().getBlockStateModelSet()
                             .get(Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing)).particleMaterial()
