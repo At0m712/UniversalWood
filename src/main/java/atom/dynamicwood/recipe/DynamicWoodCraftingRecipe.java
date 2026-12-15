@@ -3,24 +3,38 @@ package atom.dynamicwood.recipe;
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.component.ModDataComponents;
 import atom.dynamicwood.config.DynamicWoodConfig;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.PlacementInfo;
 import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.display.RecipeDisplay;
+import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
+import net.minecraft.world.item.crafting.display.SlotDisplay;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class DynamicWoodCraftingRecipe extends CustomRecipe {
     public static final TagKey<Item> C_WOODEN_PLANKS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "wooden_planks"));
@@ -32,13 +46,30 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     public static final TagKey<Item> C_WOODEN_SLABS = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "wooden_slabs"));
     public static final TagKey<Item> C_BOOKSHELVES = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "bookshelves"));
 
-    public static final RecipeSerializer<DynamicWoodCraftingRecipe> SERIALIZER = new RecipeSerializer<>(
-            MapCodec.unit(DynamicWoodCraftingRecipe::new),
-            StreamCodec.of((buf, recipe) -> {}, buf -> new DynamicWoodCraftingRecipe())
+    public static final MapCodec<DynamicWoodCraftingRecipe> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(
+            Codec.STRING.optionalFieldOf("target", "").forGetter(DynamicWoodCraftingRecipe::getTarget)
+    ).apply(inst, DynamicWoodCraftingRecipe::new));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, DynamicWoodCraftingRecipe> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, DynamicWoodCraftingRecipe::getTarget,
+            DynamicWoodCraftingRecipe::new
     );
 
+    public static final RecipeSerializer<DynamicWoodCraftingRecipe> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
+
+    private final String target;
+
     public DynamicWoodCraftingRecipe() {
+        this("");
+    }
+
+    public DynamicWoodCraftingRecipe(String target) {
         super();
+        this.target = (target != null) ? target : "";
+    }
+
+    public String getTarget() {
+        return target;
     }
 
     private static boolean isOak(@Nullable Identifier woodId) {
@@ -108,6 +139,19 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
     @Override
     public boolean matches(CraftingInput input, Level level) {
+        if (!target.isEmpty()) {
+            return switch (target) {
+                case "crafting_table" -> matchesCraftingTable(input);
+                case "bookshelf" -> matchesBookshelf(input);
+                case "ladder" -> matchesLadder(input);
+                case "chest" -> matchesChest(input);
+                case "beehive" -> matchesBeehive(input);
+                case "barrel" -> matchesBarrel(input);
+                case "composter" -> matchesComposter(input);
+                case "lectern" -> matchesLectern(input);
+                default -> false;
+            };
+        }
         return matchesCraftingTable(input)
                 || matchesBookshelf(input)
                 || matchesLadder(input)
@@ -754,6 +798,199 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         }
 
         return new ItemStack(Items.LECTERN);
+    }
+
+    @Override
+    public boolean isSpecial() {
+        return target.isEmpty();
+    }
+
+    @Override
+    public CraftingBookCategory category() {
+        return switch (target) {
+            case "bookshelf" -> CraftingBookCategory.BUILDING;
+            case "lectern" -> CraftingBookCategory.REDSTONE;
+            default -> CraftingBookCategory.MISC;
+        };
+    }
+
+    private static Ingredient tagIngredient(TagKey<Item> tag, Item fallback) {
+        Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.get(tag);
+        if (set.isPresent() && set.get().size() > 0) {
+            return Ingredient.of(set.get());
+        }
+        return Ingredient.of(fallback);
+    }
+
+    private static SlotDisplay tagSlotDisplay(TagKey<Item> tag, Item fallback) {
+        Optional<HolderSet.Named<Item>> set = BuiltInRegistries.ITEM.get(tag);
+        if (set.isPresent() && set.get().size() > 0) {
+            return new SlotDisplay.TagSlotDisplay(set.get());
+        }
+        return new SlotDisplay.ItemSlotDisplay(fallback);
+    }
+
+    @Override
+    public PlacementInfo placementInfo() {
+        if (target.isEmpty()) {
+            return PlacementInfo.NOT_PLACEABLE;
+        }
+        Optional<Ingredient> empty = Optional.empty();
+        Optional<Ingredient> plank = Optional.of(tagIngredient(ItemTags.PLANKS, Items.OAK_PLANKS));
+        Optional<Ingredient> slab = Optional.of(tagIngredient(ItemTags.WOODEN_SLABS, Items.OAK_SLAB));
+        Optional<Ingredient> book = Optional.of(Ingredient.of(Items.BOOK));
+        Optional<Ingredient> stick = Optional.of(Ingredient.of(Items.STICK));
+        Optional<Ingredient> honeycomb = Optional.of(Ingredient.of(Items.HONEYCOMB));
+        Optional<Ingredient> bookshelf = Optional.of(Ingredient.of(Items.BOOKSHELF, DynamicWoodMod.BOOKSHELF_ITEM));
+
+        return switch (target) {
+            case "crafting_table" -> PlacementInfo.createFromOptionals(List.of(
+                    plank, plank,
+                    plank, plank
+            ));
+            case "bookshelf" -> PlacementInfo.createFromOptionals(List.of(
+                    plank, plank, plank,
+                    book,  book,  book,
+                    plank, plank, plank
+            ));
+            case "ladder" -> PlacementInfo.createFromOptionals(List.of(
+                    stick, empty, stick,
+                    stick, plank, stick,
+                    stick, empty, stick
+            ));
+            case "chest" -> PlacementInfo.createFromOptionals(List.of(
+                    plank, plank, plank,
+                    plank, empty, plank,
+                    plank, plank, plank
+            ));
+            case "beehive" -> PlacementInfo.createFromOptionals(List.of(
+                    plank,     plank,     plank,
+                    honeycomb, honeycomb, honeycomb,
+                    plank,     plank,     plank
+            ));
+            case "barrel" -> PlacementInfo.createFromOptionals(List.of(
+                    plank, slab,  plank,
+                    plank, empty, plank,
+                    plank, slab,  plank
+            ));
+            case "composter" -> PlacementInfo.createFromOptionals(List.of(
+                    slab, empty, slab,
+                    slab, empty, slab,
+                    slab, slab,  slab
+            ));
+            case "lectern" -> PlacementInfo.createFromOptionals(List.of(
+                    slab,  slab,      slab,
+                    empty, bookshelf, empty,
+                    empty, slab,      empty
+            ));
+            default -> PlacementInfo.NOT_PLACEABLE;
+        };
+    }
+
+    private SlotDisplay buildResultDisplay() {
+        Item vanillaItem;
+        Item dynamicItem;
+        int count = 1;
+        boolean spruceDefault = false;
+        switch (target) {
+            case "crafting_table" -> { vanillaItem = Items.CRAFTING_TABLE; dynamicItem = DynamicWoodMod.CRAFTING_TABLE_ITEM; }
+            case "bookshelf"      -> { vanillaItem = Items.BOOKSHELF;      dynamicItem = DynamicWoodMod.BOOKSHELF_ITEM; }
+            case "ladder"         -> { vanillaItem = Items.LADDER;         dynamicItem = DynamicWoodMod.LADDER_ITEM; count = 4; }
+            case "chest"          -> { vanillaItem = Items.CHEST;          dynamicItem = DynamicWoodMod.CHEST_ITEM; }
+            case "beehive"        -> { vanillaItem = Items.BEEHIVE;        dynamicItem = DynamicWoodMod.BEEHIVE_ITEM; }
+            case "barrel"         -> { vanillaItem = Items.BARREL;         dynamicItem = DynamicWoodMod.BARREL_ITEM; spruceDefault = true; }
+            case "composter"      -> { vanillaItem = Items.COMPOSTER;      dynamicItem = DynamicWoodMod.COMPOSTER_ITEM; spruceDefault = true; }
+            case "lectern"        -> { vanillaItem = Items.LECTERN;        dynamicItem = DynamicWoodMod.LECTERN_ITEM; }
+            default -> { return SlotDisplay.Empty.INSTANCE; }
+        }
+
+        List<SlotDisplay> variants = new ArrayList<>();
+        variants.add(new SlotDisplay.ItemStackSlotDisplay(new ItemStackTemplate(vanillaItem, count)));
+
+        if (DynamicWoodConfig.isBlockEnabled(target)) {
+            Optional<HolderSet.Named<Item>> planks = BuiltInRegistries.ITEM.get(ItemTags.PLANKS);
+            if (planks.isPresent()) {
+                for (Holder<Item> holder : planks.get()) {
+                    Identifier woodId = BuiltInRegistries.ITEM.getKey(holder.value());
+                    if (woodId == null || DynamicWoodConfig.isPlankBlacklisted(woodId)) continue;
+                    if (spruceDefault ? DynamicWoodMod.isSpruce(woodId) : isOak(woodId)) continue;
+                    ItemStack stack = new ItemStack(dynamicItem, count);
+                    stack.set(ModDataComponents.WOOD_TYPE, woodId);
+                    variants.add(new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(stack)));
+                }
+            }
+        }
+
+        return variants.size() == 1 ? variants.get(0) : new SlotDisplay.Composite(variants);
+    }
+
+    @Override
+    public List<RecipeDisplay> display() {
+        if (target.isEmpty()) {
+            return List.of();
+        }
+        SlotDisplay empty = SlotDisplay.Empty.INSTANCE;
+        SlotDisplay plank = tagSlotDisplay(ItemTags.PLANKS, Items.OAK_PLANKS);
+        SlotDisplay slab = tagSlotDisplay(ItemTags.WOODEN_SLABS, Items.OAK_SLAB);
+        SlotDisplay book = new SlotDisplay.ItemSlotDisplay(Items.BOOK);
+        SlotDisplay stick = new SlotDisplay.ItemSlotDisplay(Items.STICK);
+        SlotDisplay honeycomb = new SlotDisplay.ItemSlotDisplay(Items.HONEYCOMB);
+        SlotDisplay bookshelf = new SlotDisplay.Composite(List.of(
+                new SlotDisplay.ItemSlotDisplay(Items.BOOKSHELF),
+                new SlotDisplay.ItemSlotDisplay(DynamicWoodMod.BOOKSHELF_ITEM)
+        ));
+        SlotDisplay station = new SlotDisplay.ItemSlotDisplay(Items.CRAFTING_TABLE);
+        SlotDisplay result = buildResultDisplay();
+
+        int width = 3;
+        int height = 3;
+        List<SlotDisplay> grid = switch (target) {
+            case "crafting_table" -> {
+                width = 2; height = 2;
+                yield List.of(
+                        plank, plank,
+                        plank, plank
+                );
+            }
+            case "bookshelf" -> List.of(
+                    plank, plank, plank,
+                    book,  book,  book,
+                    plank, plank, plank
+            );
+            case "ladder" -> List.of(
+                    stick, empty, stick,
+                    stick, plank, stick,
+                    stick, empty, stick
+            );
+            case "chest" -> List.of(
+                    plank, plank, plank,
+                    plank, empty, plank,
+                    plank, plank, plank
+            );
+            case "beehive" -> List.of(
+                    plank,     plank,     plank,
+                    honeycomb, honeycomb, honeycomb,
+                    plank,     plank,     plank
+            );
+            case "barrel" -> List.of(
+                    plank, slab,  plank,
+                    plank, empty, plank,
+                    plank, slab,  plank
+            );
+            case "composter" -> List.of(
+                    slab, empty, slab,
+                    slab, empty, slab,
+                    slab, slab,  slab
+            );
+            case "lectern" -> List.of(
+                    slab,  slab,      slab,
+                    empty, bookshelf, empty,
+                    empty, slab,      empty
+            );
+            default -> List.of();
+        };
+        if (grid.isEmpty()) return List.of();
+        return List.of(new ShapedCraftingRecipeDisplay(width, height, grid, result, station));
     }
 
     @Override
