@@ -165,7 +165,7 @@ public class DynamicWoodMod {
     }
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<DynamicWoodCraftingRecipe>> DYNAMIC_CRAFTING_SERIALIZER =
-            RECIPE_SERIALIZERS.register("dynamic_crafting", () -> new SimpleCraftingRecipeSerializer<>(DynamicWoodCraftingRecipe::new));
+            RECIPE_SERIALIZERS.register("dynamic_crafting", DynamicWoodCraftingRecipe.Serializer::new);
 
     public static final DeferredHolder<PoiType, PoiType> BEEHIVE_POI =
             POI_TYPES.register("beehive", () -> new PoiType(Set.copyOf(BEEHIVE.get().getStateDefinition().getPossibleStates()), 0, 1));

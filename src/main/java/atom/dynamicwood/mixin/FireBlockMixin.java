@@ -3,6 +3,7 @@ package atom.dynamicwood.mixin;
 import atom.dynamicwood.block.entity.DynamicWoodHolder;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.FireBlock;
@@ -31,7 +32,7 @@ public class FireBlockMixin {
     }
 
     @Inject(method = "checkBurnOut", at = @At("HEAD"), cancellable = true)
-    private void dynamicwood$preventBurnOut(Level level, BlockPos pos, int i, RandomSource random, int j, CallbackInfo ci) {
+    private void dynamicwood$preventBurnOut(Level level, BlockPos pos, int i, RandomSource random, int j, Direction face, CallbackInfo ci) {
         BlockState state = level.getBlockState(pos);
         if (state.hasProperty(DynamicWoodProperties.FIREPROOF) && state.getValue(DynamicWoodProperties.FIREPROOF)) {
             ci.cancel();
