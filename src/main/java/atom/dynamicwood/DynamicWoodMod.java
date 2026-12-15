@@ -220,7 +220,7 @@ public class DynamicWoodMod implements ModInitializer {
         Registry.register(
                 BuiltInRegistries.RECIPE_SERIALIZER,
                 ResourceLocation.fromNamespaceAndPath(MOD_ID, "dynamic_crafting"),
-                new SimpleCraftingRecipeSerializer<>(DynamicWoodCraftingRecipe::new)
+                new DynamicWoodCraftingRecipe.Serializer()
         );
 
         FlammableBlockRegistry.getDefaultInstance().add(CRAFTING_TABLE, 5, 20);

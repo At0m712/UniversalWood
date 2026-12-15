@@ -461,13 +461,30 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
         };
     }
 
+    private static final ResourceLocation VANILLA_LADDER_SPRITE = ResourceLocation.withDefaultNamespace("block/ladder");
+    private static final ResourceLocation VANILLA_OAK_PLANKS_SPRITE = ResourceLocation.withDefaultNamespace("block/oak_planks");
+
     private CachedModelData buildLadderModelData(ResourceLocation woodId, Direction facing) {
+        boolean oak = DynamicWoodMod.isOak(woodId);
+        TextureAtlasSprite plankSprite = oak ? null : resolvePlankSprite(woodId);
+
+        List<BakedQuad> vanillaQuads = collectVanillaLadderQuads(facing);
+        if (!vanillaQuads.isEmpty() && (oak || vanillaQuads.size() > 2)) {
+            List<BakedQuad> adapted = new ArrayList<>(vanillaQuads.size());
+            for (BakedQuad q : vanillaQuads) {
+                adapted.add(oak ? q : remapLadderQuad(q, plankSprite));
+            }
+            List<BakedQuad> itemQuads = buildAdaptedLadderItemQuads(facing, adapted, oak, plankSprite);
+            TextureAtlasSprite particle = oak ? vanillaQuads.get(0).getSprite() : plankSprite;
+            return new CachedModelData(buildMesh(adapted, BlendMode.CUTOUT, false, null), buildMesh(itemQuads, BlendMode.CUTOUT, false, null), adapted, particle);
+        }
+
         ModelState modelState = getLadderRotation(facing);
         List<BakedQuad> blockQuads = new ArrayList<>();
 
-        if (DynamicWoodMod.isOak(woodId)) {
+        if (oak) {
             TextureAtlas atlas = getBlockAtlas();
-            TextureAtlasSprite ladderSprite = (atlas != null) ? atlas.getSprite(ResourceLocation.withDefaultNamespace("block/ladder")) : null;
+            TextureAtlasSprite ladderSprite = (atlas != null) ? atlas.getSprite(VANILLA_LADDER_SPRITE) : null;
             if (!isValidSprite(ladderSprite)) ladderSprite = resolvePlankSprite(DynamicWoodBlockEntity.DEFAULT_WOOD);
 
             Vector3f from = new Vector3f(0, 0, 15.2f);
@@ -478,8 +495,6 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
             List<BakedQuad> itemQuads = buildLadder3DItemQuads(ladderSprite);
             return new CachedModelData(buildMesh(blockQuads, BlendMode.CUTOUT, false, null), buildMesh(itemQuads, BlendMode.CUTOUT, false, null), blockQuads, ladderSprite);
         }
-
-        TextureAtlasSprite plankSprite = resolvePlankSprite(woodId);
         Vector3f railLeftFrom = new Vector3f(2, 0, 15.2f);
         Vector3f railLeftTo = new Vector3f(4, 16, 15.2f);
         blockQuads.add(bakeQuad(railLeftFrom, railLeftTo, new float[]{2, 0, 4, 16}, plankSprite, Direction.NORTH, modelState, -1));
@@ -503,6 +518,92 @@ public class DynamicWoodModel implements BakedModel, FabricBakedModel {
 
         List<BakedQuad> itemQuads = buildLadder3DItemQuads(plankSprite);
         return new CachedModelData(buildMesh(blockQuads, BlendMode.CUTOUT, false, null), buildMesh(itemQuads, BlendMode.CUTOUT, false, null), blockQuads, plankSprite);
+    }
+
+    private List<BakedQuad> collectVanillaLadderQuads(Direction facing) {
+        try {
+            BlockState vanillaState = Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, facing != null ? facing : Direction.NORTH);
+            BakedModel vanillaModel = Minecraft.getInstance().getModelManager().getBlockModelShaper().getBlockModel(vanillaState);
+            if (vanillaModel != null && !(vanillaModel instanceof DynamicWoodModel)) {
+                List<BakedQuad> out = new ArrayList<>();
+                RandomSource rand = RandomSource.create(42L);
+                out.addAll(vanillaModel.getQuads(vanillaState, null, rand));
+                for (Direction dir : Direction.values()) {
+                    out.addAll(vanillaModel.getQuads(vanillaState, dir, rand));
+                }
+                return out;
+            }
+        } catch (Exception ignored) {
+        }
+        return List.of();
+    }
+
+    private List<BakedQuad> buildAdaptedLadderItemQuads(Direction currentFacing, List<BakedQuad> currentQuads, boolean oak, @Nullable TextureAtlasSprite plankSprite) {
+        List<BakedQuad> northQuads = currentQuads;
+        if (currentFacing != Direction.NORTH) {
+            List<BakedQuad> rawNorth = collectVanillaLadderQuads(Direction.NORTH);
+            if (!rawNorth.isEmpty()) {
+                northQuads = new ArrayList<>(rawNorth.size());
+                for (BakedQuad q : rawNorth) {
+                    northQuads.add(oak ? q : remapLadderQuad(q, plankSprite));
+                }
+            }
+        }
+        if (northQuads.size() > 2) {
+            float minZ = Float.POSITIVE_INFINITY;
+            float maxZ = Float.NEGATIVE_INFINITY;
+            for (BakedQuad q : northQuads) {
+                int[] verts = q.getVertices();
+                for (int v = 0; v < 4; v++) {
+                    float z = Float.intBitsToFloat(verts[v * 8 + 2]);
+                    if (z < minZ) minZ = z;
+                    if (z > maxZ) maxZ = z;
+                }
+            }
+            float zShift = 0.5f - (minZ + maxZ) * 0.5f;
+            List<BakedQuad> centered = new ArrayList<>(northQuads.size());
+            for (BakedQuad q : northQuads) {
+                int[] verts = q.getVertices().clone();
+                for (int v = 0; v < 4; v++) {
+                    float z = Float.intBitsToFloat(verts[v * 8 + 2]) + zShift;
+                    verts[v * 8 + 2] = Float.floatToRawIntBits(z);
+                }
+                centered.add(new BakedQuad(verts, q.getTintIndex(), q.getDirection(), q.getSprite(), q.isShade()));
+            }
+            return centered;
+        }
+        TextureAtlasSprite sprite = plankSprite;
+        if (sprite == null) {
+            TextureAtlas atlas = getBlockAtlas();
+            sprite = (atlas != null) ? atlas.getSprite(VANILLA_LADDER_SPRITE) : null;
+            if (!isValidSprite(sprite)) sprite = resolvePlankSprite(DynamicWoodBlockEntity.DEFAULT_WOOD);
+        }
+        return buildLadder3DItemQuads(sprite);
+    }
+
+    private static BakedQuad remapLadderQuad(BakedQuad q, TextureAtlasSprite plankSprite) {
+        TextureAtlasSprite oldSprite = q.getSprite();
+        ResourceLocation oldName = oldSprite.contents().name();
+        boolean isLadderWood = oldName.equals(VANILLA_LADDER_SPRITE)
+                || oldName.equals(VANILLA_OAK_PLANKS_SPRITE)
+                || oldName.getPath().contains("ladder");
+        if (!isLadderWood) {
+            return q;
+        }
+        int[] verts = q.getVertices().clone();
+        float u0 = oldSprite.getU0(), uSpan = oldSprite.getU1() - u0;
+        float v0 = oldSprite.getV0(), vSpan = oldSprite.getV1() - v0;
+        float nu0 = plankSprite.getU0(), nuSpan = plankSprite.getU1() - nu0;
+        float nv0 = plankSprite.getV0(), nvSpan = plankSprite.getV1() - nv0;
+        for (int v = 0; v < 4; v++) {
+            float u = Float.intBitsToFloat(verts[v * 8 + 4]);
+            float vv = Float.intBitsToFloat(verts[v * 8 + 5]);
+            float relU = (uSpan != 0f) ? Math.max(0f, Math.min(1f, (u - u0) / uSpan)) : 0f;
+            float relV = (vSpan != 0f) ? Math.max(0f, Math.min(1f, (vv - v0) / vSpan)) : 0f;
+            verts[v * 8 + 4] = Float.floatToRawIntBits(nu0 + relU * nuSpan);
+            verts[v * 8 + 5] = Float.floatToRawIntBits(nv0 + relV * nvSpan);
+        }
+        return new BakedQuad(verts, -1, q.getDirection(), plankSprite, q.isShade());
     }
 
     private List<BakedQuad> buildLadder3DItemQuads(TextureAtlasSprite sprite) {

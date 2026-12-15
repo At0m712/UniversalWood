@@ -1,1 +1,1 @@
-add lectern and composter
+minor fix
