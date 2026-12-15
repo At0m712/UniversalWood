@@ -3,6 +3,7 @@ package atom.dynamicwood.recipe;
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.component.ModDataComponents;
 import atom.dynamicwood.config.DynamicWoodConfig;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -15,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 
@@ -34,8 +36,19 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     public static final TagKey<Item> C_WOODEN_SLABS = TagKey.create(Registries.ITEM, new ResourceLocation("c", "wooden_slabs"));
     public static final TagKey<Item> C_BOOKSHELVES = TagKey.create(Registries.ITEM, new ResourceLocation("c", "bookshelves"));
 
+    private final String target;
+
     public DynamicWoodCraftingRecipe(ResourceLocation id, CraftingBookCategory category) {
         super(id, category);
+        this.target = resolveTarget(id);
+    }
+
+    private static String resolveTarget(ResourceLocation id) {
+        if (id == null) return "";
+        return switch (id.getPath()) {
+            case "crafting_table", "bookshelf", "ladder", "chest", "beehive", "barrel", "composter", "lectern" -> id.getPath();
+            default -> "";
+        };
     }
 
     private static ItemStack getAt(CraftingContainer input, int x, int y) {
@@ -98,6 +111,19 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
 
     @Override
     public boolean matches(CraftingContainer input, Level level) {
+        if (!target.isEmpty()) {
+            return switch (target) {
+                case "crafting_table" -> matchesCraftingTable(input);
+                case "bookshelf" -> matchesBookshelf(input);
+                case "ladder" -> matchesLadder(input);
+                case "chest" -> matchesChest(input);
+                case "beehive" -> matchesBeehive(input);
+                case "barrel" -> matchesBarrel(input);
+                case "composter" -> matchesComposter(input);
+                case "lectern" -> matchesLectern(input);
+                default -> false;
+            };
+        }
         return matchesCraftingTable(input)
                 || matchesBookshelf(input)
                 || matchesLadder(input)
@@ -744,6 +770,85 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         }
 
         return new ItemStack(Items.LECTERN);
+    }
+
+    @Override
+    public boolean isSpecial() {
+        return target.isEmpty();
+    }
+
+    @Override
+    public CraftingBookCategory category() {
+        return switch (target) {
+            case "bookshelf" -> CraftingBookCategory.BUILDING;
+            case "lectern" -> CraftingBookCategory.REDSTONE;
+            default -> CraftingBookCategory.MISC;
+        };
+    }
+
+    @Override
+    public ItemStack getResultItem(RegistryAccess registries) {
+        return switch (target) {
+            case "crafting_table" -> new ItemStack(Items.CRAFTING_TABLE);
+            case "bookshelf" -> new ItemStack(Items.BOOKSHELF);
+            case "ladder" -> new ItemStack(Items.LADDER, 4);
+            case "chest" -> new ItemStack(Items.CHEST);
+            case "beehive" -> new ItemStack(Items.BEEHIVE);
+            case "barrel" -> new ItemStack(Items.BARREL);
+            case "composter" -> new ItemStack(Items.COMPOSTER);
+            case "lectern" -> new ItemStack(Items.LECTERN);
+            default -> ItemStack.EMPTY;
+        };
+    }
+
+    @Override
+    public NonNullList<Ingredient> getIngredients() {
+        if (target.isEmpty()) {
+            return NonNullList.create();
+        }
+        Ingredient empty = Ingredient.EMPTY;
+        Ingredient plank = Ingredient.of(ItemTags.PLANKS);
+        Ingredient slab = Ingredient.of(ItemTags.WOODEN_SLABS);
+        Ingredient book = Ingredient.of(Items.BOOK);
+        Ingredient stick = Ingredient.of(Items.STICK);
+        Ingredient honeycomb = Ingredient.of(Items.HONEYCOMB);
+        Ingredient bookshelf = Ingredient.of(Items.BOOKSHELF, DynamicWoodMod.BOOKSHELF_ITEM.get());
+
+        return switch (target) {
+            case "crafting_table" -> NonNullList.of(empty,
+                    plank, plank, empty,
+                    plank, plank, empty,
+                    empty, empty, empty);
+            case "bookshelf" -> NonNullList.of(empty,
+                    plank, plank, plank,
+                    book,  book,  book,
+                    plank, plank, plank);
+            case "ladder" -> NonNullList.of(empty,
+                    stick, empty, stick,
+                    stick, plank, stick,
+                    stick, empty, stick);
+            case "chest" -> NonNullList.of(empty,
+                    plank, plank, plank,
+                    plank, empty, plank,
+                    plank, plank, plank);
+            case "beehive" -> NonNullList.of(empty,
+                    plank,     plank,     plank,
+                    honeycomb, honeycomb, honeycomb,
+                    plank,     plank,     plank);
+            case "barrel" -> NonNullList.of(empty,
+                    plank, slab,  plank,
+                    plank, empty, plank,
+                    plank, slab,  plank);
+            case "composter" -> NonNullList.of(empty,
+                    slab, empty, slab,
+                    slab, empty, slab,
+                    slab, slab,  slab);
+            case "lectern" -> NonNullList.of(empty,
+                    slab,  slab,      slab,
+                    empty, bookshelf, empty,
+                    empty, slab,      empty);
+            default -> NonNullList.create();
+        };
     }
 
     @Override
