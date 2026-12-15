@@ -143,7 +143,7 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             return switch (target) {
                 case "crafting_table" -> matchesCraftingTable(input);
                 case "bookshelf" -> matchesBookshelf(input);
-                case "ladder" -> matchesLadder(input);
+                case "ladder", "ladder_planks" -> matchesLadder(input);
                 case "chest" -> matchesChest(input);
                 case "beehive" -> matchesBeehive(input);
                 case "barrel" -> matchesBarrel(input);
@@ -806,6 +806,14 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
     }
 
     @Override
+    public String group() {
+        if ("ladder_planks".equals(target)) {
+            return "ladder";
+        }
+        return target;
+    }
+
+    @Override
     public CraftingBookCategory category() {
         return switch (target) {
             case "bookshelf" -> CraftingBookCategory.BUILDING;
@@ -854,6 +862,11 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                     stick, plank, stick,
                     stick, empty, stick
             ));
+            case "ladder_planks" -> PlacementInfo.createFromOptionals(List.of(
+                    plank, empty, plank,
+                    plank, plank, plank,
+                    plank, empty, plank
+            ));
             case "chest" -> PlacementInfo.createFromOptionals(List.of(
                     plank, plank, plank,
                     plank, empty, plank,
@@ -883,51 +896,25 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
         };
     }
 
-    private SlotDisplay buildResultDisplay() {
-        Item vanillaItem;
-        Item dynamicItem;
-        int count = 1;
-        boolean spruceDefault = false;
-        switch (target) {
-            case "crafting_table" -> { vanillaItem = Items.CRAFTING_TABLE; dynamicItem = DynamicWoodMod.CRAFTING_TABLE_ITEM; }
-            case "bookshelf"      -> { vanillaItem = Items.BOOKSHELF;      dynamicItem = DynamicWoodMod.BOOKSHELF_ITEM; }
-            case "ladder"         -> { vanillaItem = Items.LADDER;         dynamicItem = DynamicWoodMod.LADDER_ITEM; count = 4; }
-            case "chest"          -> { vanillaItem = Items.CHEST;          dynamicItem = DynamicWoodMod.CHEST_ITEM; }
-            case "beehive"        -> { vanillaItem = Items.BEEHIVE;        dynamicItem = DynamicWoodMod.BEEHIVE_ITEM; }
-            case "barrel"         -> { vanillaItem = Items.BARREL;         dynamicItem = DynamicWoodMod.BARREL_ITEM; spruceDefault = true; }
-            case "composter"      -> { vanillaItem = Items.COMPOSTER;      dynamicItem = DynamicWoodMod.COMPOSTER_ITEM; spruceDefault = true; }
-            case "lectern"        -> { vanillaItem = Items.LECTERN;        dynamicItem = DynamicWoodMod.LECTERN_ITEM; }
-            default -> { return SlotDisplay.Empty.INSTANCE; }
-        }
-
-        List<SlotDisplay> variants = new ArrayList<>();
-        variants.add(new SlotDisplay.ItemStackSlotDisplay(new ItemStackTemplate(vanillaItem, count)));
-
-        if (DynamicWoodConfig.isBlockEnabled(target)) {
-            Optional<HolderSet.Named<Item>> planks = BuiltInRegistries.ITEM.get(ItemTags.PLANKS);
-            if (planks.isPresent()) {
-                for (Holder<Item> holder : planks.get()) {
-                    Identifier woodId = BuiltInRegistries.ITEM.getKey(holder.value());
-                    if (woodId == null || DynamicWoodConfig.isPlankBlacklisted(woodId)) continue;
-                    if (spruceDefault ? DynamicWoodMod.isSpruce(woodId) : isOak(woodId)) continue;
-                    ItemStack stack = new ItemStack(dynamicItem, count);
-                    stack.set(ModDataComponents.WOOD_TYPE, woodId);
-                    variants.add(new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(stack)));
-                }
+    private static @Nullable Item plankToSlabItem(Identifier plankId) {
+        String path = plankId.getPath();
+        if (path.endsWith("_planks")) {
+            String prefix = path.substring(0, path.length() - "_planks".length());
+            Identifier slabId = Identifier.fromNamespaceAndPath(plankId.getNamespace(), prefix + "_slab");
+            if (BuiltInRegistries.ITEM.containsKey(slabId)) {
+                return BuiltInRegistries.ITEM.getValue(slabId);
             }
         }
-
-        return variants.size() == 1 ? variants.get(0) : new SlotDisplay.Composite(variants);
+        return null;
     }
 
-    @Override
-    public List<RecipeDisplay> display() {
-        if (target.isEmpty()) {
-            return List.of();
-        }
+    private ShapedCraftingRecipeDisplay buildDisplayForVariant(
+            SlotDisplay plank,
+            SlotDisplay slab,
+            SlotDisplay result,
+            SlotDisplay station
+    ) {
         SlotDisplay empty = SlotDisplay.Empty.INSTANCE;
-        SlotDisplay plank = tagSlotDisplay(ItemTags.PLANKS, Items.OAK_PLANKS);
-        SlotDisplay slab = tagSlotDisplay(ItemTags.WOODEN_SLABS, Items.OAK_SLAB);
         SlotDisplay book = new SlotDisplay.ItemSlotDisplay(Items.BOOK);
         SlotDisplay stick = new SlotDisplay.ItemSlotDisplay(Items.STICK);
         SlotDisplay honeycomb = new SlotDisplay.ItemSlotDisplay(Items.HONEYCOMB);
@@ -935,8 +922,6 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                 new SlotDisplay.ItemSlotDisplay(Items.BOOKSHELF),
                 new SlotDisplay.ItemSlotDisplay(DynamicWoodMod.BOOKSHELF_ITEM)
         ));
-        SlotDisplay station = new SlotDisplay.ItemSlotDisplay(Items.CRAFTING_TABLE);
-        SlotDisplay result = buildResultDisplay();
 
         int width = 3;
         int height = 3;
@@ -957,6 +942,11 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
                     stick, empty, stick,
                     stick, plank, stick,
                     stick, empty, stick
+            );
+            case "ladder_planks" -> List.of(
+                    plank, empty, plank,
+                    plank, plank, plank,
+                    plank, empty, plank
             );
             case "chest" -> List.of(
                     plank, plank, plank,
@@ -985,8 +975,80 @@ public class DynamicWoodCraftingRecipe extends CustomRecipe {
             );
             default -> List.of();
         };
-        if (grid.isEmpty()) return List.of();
-        return List.of(new ShapedCraftingRecipeDisplay(width, height, grid, result, station));
+        return new ShapedCraftingRecipeDisplay(width, height, grid, result, station);
+    }
+
+    @Override
+    public List<RecipeDisplay> display() {
+        if (target.isEmpty()) {
+            return List.of();
+        }
+        Item vanillaItem;
+        Item dynamicItem;
+        String configKey = target;
+        int count = 1;
+        boolean spruceDefault = false;
+        switch (target) {
+            case "crafting_table" -> { vanillaItem = Items.CRAFTING_TABLE; dynamicItem = DynamicWoodMod.CRAFTING_TABLE_ITEM; }
+            case "bookshelf"      -> { vanillaItem = Items.BOOKSHELF;      dynamicItem = DynamicWoodMod.BOOKSHELF_ITEM; }
+            case "ladder"         -> { vanillaItem = Items.LADDER;         dynamicItem = DynamicWoodMod.LADDER_ITEM; count = 4; }
+            case "ladder_planks"  -> { vanillaItem = Items.LADDER;         dynamicItem = DynamicWoodMod.LADDER_ITEM; count = 8; configKey = "ladder"; }
+            case "chest"          -> { vanillaItem = Items.CHEST;          dynamicItem = DynamicWoodMod.CHEST_ITEM; }
+            case "beehive"        -> { vanillaItem = Items.BEEHIVE;        dynamicItem = DynamicWoodMod.BEEHIVE_ITEM; }
+            case "barrel"         -> { vanillaItem = Items.BARREL;         dynamicItem = DynamicWoodMod.BARREL_ITEM; spruceDefault = true; }
+            case "composter"      -> { vanillaItem = Items.COMPOSTER;      dynamicItem = DynamicWoodMod.COMPOSTER_ITEM; spruceDefault = true; }
+            case "lectern"        -> { vanillaItem = Items.LECTERN;        dynamicItem = DynamicWoodMod.LECTERN_ITEM; }
+            default -> { return List.of(); }
+        }
+
+        SlotDisplay station = new SlotDisplay.ItemSlotDisplay(Items.CRAFTING_TABLE);
+        SlotDisplay anyPlank = tagSlotDisplay(ItemTags.PLANKS, Items.OAK_PLANKS);
+        SlotDisplay anySlab = tagSlotDisplay(ItemTags.WOODEN_SLABS, Items.OAK_SLAB);
+
+        List<RecipeDisplay> displays = new ArrayList<>();
+        SlotDisplay defaultPlank = new SlotDisplay.ItemSlotDisplay(spruceDefault ? Items.SPRUCE_PLANKS : Items.OAK_PLANKS);
+        SlotDisplay defaultSlab = new SlotDisplay.ItemSlotDisplay(spruceDefault ? Items.SPRUCE_SLAB : Items.OAK_SLAB);
+        displays.add(buildDisplayForVariant(
+                defaultPlank,
+                defaultSlab,
+                new SlotDisplay.ItemStackSlotDisplay(new ItemStackTemplate(vanillaItem, count)),
+                station
+        ));
+
+        if (DynamicWoodConfig.isBlockEnabled(configKey)) {
+            Optional<HolderSet.Named<Item>> planks = BuiltInRegistries.ITEM.get(ItemTags.PLANKS);
+            if (planks.isPresent()) {
+                for (Holder<Item> holder : planks.get()) {
+                    Item plankItem = holder.value();
+                    Identifier woodId = BuiltInRegistries.ITEM.getKey(plankItem);
+                    if (woodId == null || DynamicWoodConfig.isPlankBlacklisted(woodId)) continue;
+                    if (spruceDefault ? DynamicWoodMod.isSpruce(woodId) : isOak(woodId)) continue;
+                    Item slabItem = plankToSlabItem(woodId);
+                    if ((target.equals("composter") || target.equals("lectern")) && slabItem == null) continue;
+
+                    ItemStack stack = new ItemStack(dynamicItem, count);
+                    stack.set(ModDataComponents.WOOD_TYPE, woodId);
+                    SlotDisplay plankDisp = new SlotDisplay.ItemSlotDisplay(plankItem);
+                    SlotDisplay slabDisp = (slabItem != null) ? new SlotDisplay.ItemSlotDisplay(slabItem) : anySlab;
+                    displays.add(buildDisplayForVariant(
+                            plankDisp,
+                            slabDisp,
+                            new SlotDisplay.ItemStackSlotDisplay(ItemStackTemplate.fromNonEmptyStack(stack)),
+                            station
+                    ));
+                }
+            }
+        }
+
+        if (displays.isEmpty()) {
+            displays.add(buildDisplayForVariant(
+                    anyPlank,
+                    anySlab,
+                    new SlotDisplay.ItemStackSlotDisplay(new ItemStackTemplate(vanillaItem, count)),
+                    station
+            ));
+        }
+        return displays;
     }
 
     @Override
