@@ -12,6 +12,9 @@
     "PoiTypeMixin",
     "PoiTypesMixin"
   ],
+  "client": [
+    "ClientRecipeBookMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
