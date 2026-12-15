@@ -1,3 +1,4 @@
 {
-  "type": "dynamicwood:dynamic_crafting"
+  "type": "dynamicwood:dynamic_crafting",
+  "target": "composter"
 }
