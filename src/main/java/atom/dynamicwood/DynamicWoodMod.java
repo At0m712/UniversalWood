@@ -14,6 +14,7 @@ import atom.dynamicwood.block.entity.DynamicChestBlockEntity;
 import atom.dynamicwood.block.entity.DynamicLecternBlockEntity;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
 import atom.dynamicwood.config.DynamicWoodConfig;
+import atom.dynamicwood.item.DynamicChestBlockItem;
 import atom.dynamicwood.item.DynamicWoodBlockItem;
 import atom.dynamicwood.item.DynamicWoodItemGroups;
 import atom.dynamicwood.recipe.DynamicWoodCraftingRecipe;
@@ -107,7 +108,7 @@ public class DynamicWoodMod {
 
     public static final RegistryObject<DynamicWoodBlockItem> CHEST_ITEM = ITEMS.register(
             "chest",
-            () -> new DynamicWoodBlockItem(CHEST.get(), new Item.Properties())
+            () -> new DynamicChestBlockItem(CHEST.get(), new Item.Properties())
     );
 
     public static final RegistryObject<DynamicWoodBlockItem> BEEHIVE_ITEM = ITEMS.register(
