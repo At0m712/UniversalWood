@@ -8,7 +8,9 @@
     "FireBlockMixin",
     "IngredientMixin",
     "PoiTypeMixin",
-    "PoiTypesMixin"
+    "PoiTypesMixin",
+    "VisualWorkbenchBlockConversionMixin",
+    "VisualWorkbenchCraftingTableBlockEntityMixin"
   ],
   "client": [
     "MovingBlockRenderStateMixin"

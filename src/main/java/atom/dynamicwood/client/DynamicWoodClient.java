@@ -143,7 +143,11 @@ public class DynamicWoodClient implements ClientModInitializer {
             pluginContext.modifyBlockModelAfterBake().register((model, context) -> {
                 BlockState state = context.state();
                 if (state != null) {
-                    if (state.is(DynamicWoodMod.CRAFTING_TABLE)) {
+                    Identifier blockId = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+                    if (state.is(DynamicWoodMod.CRAFTING_TABLE)
+                            || ("visualworkbench".equals(blockId.getNamespace())
+                                && blockId.getPath().contains("dynamicwood")
+                                && blockId.getPath().contains("crafting_table"))) {
                         return CRAFTING_TABLE_MODEL;
                     }
                     if (state.is(DynamicWoodMod.BOOKSHELF)) {
