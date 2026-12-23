@@ -1,1 +1,1 @@
-fix crash
+compat with visualworkbench
