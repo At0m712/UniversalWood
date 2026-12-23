@@ -53,12 +53,12 @@ public abstract class VisualWorkbenchCraftingTableBlockEntityMixin extends Block
         return DynamicWoodMod.isFireproofWood(getWoodType());
     }
 
-    @Inject(method = "saveAdditional", at = @At("TAIL"), require = 0)
+    @Inject(method = {"saveAdditional", "m_183515_"}, at = @At("TAIL"), require = 0)
     private void dynamicwood$saveWoodType(CompoundTag tag, CallbackInfo ci) {
         tag.putString("wood_type", getWoodType().toString());
     }
 
-    @Inject(method = "load", at = @At("TAIL"), require = 0)
+    @Inject(method = {"load", "m_142466_"}, at = @At("TAIL"), require = 0)
     private void dynamicwood$loadWoodType(CompoundTag tag, CallbackInfo ci) {
         ResourceLocation parsed = tag.contains("wood_type") ? ResourceLocation.tryParse(tag.getString("wood_type")) : null;
         this.dynamicwood$woodType = (parsed != null) ? parsed : DynamicWoodBlockEntity.DEFAULT_WOOD;
