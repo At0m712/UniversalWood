@@ -1,1 +1,1 @@
-minor fix
+compat with visualworkbench
