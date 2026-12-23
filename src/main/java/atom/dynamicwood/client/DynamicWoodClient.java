@@ -158,7 +158,10 @@ public class DynamicWoodClient {
             String variant = key.getVariant();
             boolean isItem = "inventory".equals(variant);
 
-            if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "crafting_table"))) {
+            if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "crafting_table"))
+                    || ("visualworkbench".equals(id.getNamespace())
+                        && id.getPath().contains("dynamicwood")
+                        && id.getPath().contains("crafting_table"))) {
                 if (isItem) CRAFTING_TABLE_MODEL.setTransformsFrom(entry.getValue());
                 entry.setValue(CRAFTING_TABLE_MODEL);
             } else if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "bookshelf"))) {
