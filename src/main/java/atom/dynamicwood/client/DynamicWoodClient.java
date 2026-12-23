@@ -121,7 +121,10 @@ public class DynamicWoodClient implements ClientModInitializer {
                     String variant = topId.getVariant();
                     boolean isItem = "inventory".equals(variant);
 
-                    if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "crafting_table"))) {
+                    if (id.equals(ResourceLocation.fromNamespaceAndPath(DynamicWoodMod.MOD_ID, "crafting_table"))
+                            || ("visualworkbench".equals(id.getNamespace())
+                                && id.getPath().contains("dynamicwood")
+                                && id.getPath().contains("crafting_table"))) {
                         if (isItem) CRAFTING_TABLE_MODEL.setTransformsFrom(model);
                         return CRAFTING_TABLE_MODEL;
                     }
