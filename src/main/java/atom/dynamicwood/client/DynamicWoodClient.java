@@ -124,8 +124,13 @@ public class DynamicWoodClient {
         Map<ResourceLocation, BakedModel> models = event.getModels();
         for (Map.Entry<ResourceLocation, BakedModel> entry : models.entrySet()) {
             if (entry.getKey() instanceof ModelResourceLocation key) {
-                if (!DynamicWoodMod.MOD_ID.equals(key.getNamespace())) continue;
+                String namespace = key.getNamespace();
                 String path = key.getPath();
+                if ("visualworkbench".equals(namespace) && path.contains("dynamicwood") && path.contains("crafting_table")) {
+                    entry.setValue(CRAFTING_TABLE_MODEL);
+                    continue;
+                }
+                if (!DynamicWoodMod.MOD_ID.equals(namespace)) continue;
                 String variant = key.getVariant();
                 boolean isItem = "inventory".equals(variant);
 

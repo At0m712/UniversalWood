@@ -10,7 +10,8 @@
     "FireBlockMixin",
     "IngredientMixin",
     "PoiTypeMixin",
-    "PoiTypesMixin"
+    "PoiTypesMixin",
+    "VisualWorkbenchCraftingTableBlockEntityMixin"
   ],
   "client": [
     "ClientRecipeBookMixin"
