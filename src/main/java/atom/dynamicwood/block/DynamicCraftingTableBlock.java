@@ -2,6 +2,7 @@ package atom.dynamicwood.block;
 
 import atom.dynamicwood.DynamicWoodMod;
 import atom.dynamicwood.block.entity.DynamicWoodBlockEntity;
+import atom.dynamicwood.block.entity.DynamicWoodHolder;
 import atom.dynamicwood.block.properties.DynamicWoodProperties;
 import atom.dynamicwood.component.ModDataComponents;
 import net.minecraft.core.BlockPos;
@@ -86,7 +87,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         Identifier woodId = stack.get(ModDataComponents.WOOD_TYPE);
-        if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
+        if (woodId != null && level.getBlockEntity(pos) instanceof DynamicWoodHolder be) {
             be.setWoodType(woodId);
         }
     }
@@ -95,7 +96,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         BlockEntity be = params.getOptionalParameter(LootContextParams.BLOCK_ENTITY);
         Identifier woodId = null;
-        if (be instanceof DynamicWoodBlockEntity dynamicBe) {
+        if (be instanceof DynamicWoodHolder dynamicBe) {
             woodId = dynamicBe.getWoodType();
         }
         if (DynamicWoodMod.isOak(woodId)) {
@@ -109,7 +110,7 @@ public class DynamicCraftingTableBlock extends CraftingTableBlock implements Ent
     @Override
     public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         Identifier woodId = null;
-        if (level.getBlockEntity(pos) instanceof DynamicWoodBlockEntity be) {
+        if (level.getBlockEntity(pos) instanceof DynamicWoodHolder be) {
             woodId = be.getWoodType();
         }
         if (DynamicWoodMod.isOak(woodId)) {

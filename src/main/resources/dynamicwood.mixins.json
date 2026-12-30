@@ -10,7 +10,8 @@
     "PoiTypeMixin",
     "PoiTypesMixin",
     "VisualWorkbenchBlockConversionMixin",
-    "VisualWorkbenchCraftingTableBlockEntityMixin"
+    "VisualWorkbenchCraftingTableBlockEntityMixin",
+    "VisualWorkbenchCraftingTableBlockMixin"
   ],
   "client": [
     "MovingBlockRenderStateMixin"
